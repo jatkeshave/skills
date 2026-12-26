@@ -17,7 +17,8 @@
       },
       "category": "Developer Tools",
       "skills": [
-        "./skills/skill-authoring-checklist"
+        "./skills/skill-authoring-checklist",
+        "./skills/unit-test-design"
       ]
     }
   ]

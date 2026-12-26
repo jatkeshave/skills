@@ -16,6 +16,19 @@
         "tags": "skills,agentskills,ste100,authoring"
       },
       "path": "skills/skill-authoring-checklist"
+    },
+    {
+      "name": "unit-test-design",
+      "description": "Use when writing, expanding, or auditing unit tests, pinning behavior before code changes, or when happy-path tests leave boundaries, branches, or mutants untested.",
+      "license": "MIT",
+      "compatibility": "",
+      "metadata": {
+        "version": "0.1.0",
+        "author": "Keshav Jat",
+        "category": "testing",
+        "tags": "unit-testing,bva,mcdc,property-based-testing,mutation-testing,fuzzing"
+      },
+      "path": "skills/unit-test-design"
     }
   ]
 }

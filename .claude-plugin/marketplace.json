@@ -15,7 +15,8 @@
       "version": "0.2.0",
       "source": "./",
       "skills": [
-        "./skills/skill-authoring-checklist"
+        "./skills/skill-authoring-checklist",
+        "./skills/unit-test-design"
       ]
     }
   ]
