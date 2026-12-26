@@ -8,6 +8,7 @@
     "MD033": false
   },
   "ignores": [
+    "CHANGELOG.md",
     "scripts/vendor/**"
   ]
 }

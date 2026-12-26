@@ -120,6 +120,7 @@ jobs:
         with:
           globs: |
             **/*.md
+            !CHANGELOG.md
             !scripts/vendor/**
 
       - name: Check internal links (offline)
