@@ -300,7 +300,7 @@ jobs:
           enable-cache: true
 
       - name: Lint repository scripts and tests with Ruff
-        run: uvx ruff check scripts tests
+        run: uvx ruff check --exclude scripts/vendor scripts tests
 
       - name: Detect bundled scripts
         id: detect
