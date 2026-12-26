@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/jatkeshave/skills/compare/v0.3.0...v0.4.0) (2026-12-26)
+
+
+### Features
+
+* **scripts:** add skill version helper and stdlib unit test suite ([e8783d3](https://github.com/jatkeshave/skills/commit/e8783d380a12aeb4c1f1d1017a88bab64d57afda))
+
+
+### Bug Fixes
+
+* **cd:** resolve zizmor findings in release and publish workflows ([b74deb8](https://github.com/jatkeshave/skills/commit/b74deb81a588fff1ac36cffb4d009613e2d603d4))
+* **ci:** exclude vendored scripts from ruff and add dependabot cooldown ([2184098](https://github.com/jatkeshave/skills/commit/2184098c429b3cca6d17bc515330391ff90d3491))
+* **scripts:** resolve Ruff lint errors in version helper and tests ([7490014](https://github.com/jatkeshave/skills/commit/749001471d4ebf0e59c0e4130c9cacda576416aa))
+
 ## [0.3.0](https://github.com/jatkeshave/skills/compare/v0.2.0...v0.3.0) (2026-12-26)
 
 
