@@ -5,6 +5,45 @@
   "repo": "skills",
   "skills": [
     {
+      "name": "code-quality",
+      "description": "Use when writing, reviewing, or refactoring functions and classes, or when code has code smells, high complexity, primitive obsession, duplicate branches, or pass-through wrappers.",
+      "license": "MIT",
+      "compatibility": "",
+      "metadata": {
+        "version": "0.1.0",
+        "author": "Keshav Jat",
+        "category": "code-quality",
+        "tags": "refactoring,code-smells,solid,design-patterns,clean-code,static-analysis"
+      },
+      "path": "skills/code-quality"
+    },
+    {
+      "name": "codebase-architecture",
+      "description": "Use when auditing module boundaries, designing new subsystems, or when changes hit shallow wrappers, leaky seams, circular dependencies, or repeated cross-module edits.",
+      "license": "MIT",
+      "compatibility": "",
+      "metadata": {
+        "version": "0.1.0",
+        "author": "Keshav Jat",
+        "category": "architecture",
+        "tags": "architecture,deep-modules,modularity,coupling,hotspots,domain-boundaries"
+      },
+      "path": "skills/codebase-architecture"
+    },
+    {
+      "name": "modern-cpp-design",
+      "description": "Use when writing, reviewing, or modernizing C++17, C++20, or C++23 code involving ownership, special members, templates, polymorphism, header coupling, or raw pointers.",
+      "license": "MIT",
+      "compatibility": "",
+      "metadata": {
+        "version": "0.1.0",
+        "author": "Keshav Jat",
+        "category": "cpp",
+        "tags": "cpp,modern-cpp,raii,design-patterns,crtp,pimpl,clang-tidy"
+      },
+      "path": "skills/modern-cpp-design"
+    },
+    {
       "name": "skill-authoring-checklist",
       "description": "Use when creating, reviewing, or updating a portable agentskills.io SKILL.md file so it passes cross-agent validation and Strict ASD-STE100 checks.",
       "license": "MIT",

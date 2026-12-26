@@ -17,6 +17,9 @@
       },
       "category": "Developer Tools",
       "skills": [
+        "./skills/code-quality",
+        "./skills/codebase-architecture",
+        "./skills/modern-cpp-design",
         "./skills/skill-authoring-checklist",
         "./skills/unit-test-design"
       ]

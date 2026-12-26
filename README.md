@@ -62,6 +62,9 @@ npx playbooks add skill jatkeshave/skills
 
 | Skill | Description | Category | Version |
 | --- | --- | --- | --- |
+| [`code-quality`](skills/code-quality/SKILL.md) | Use when writing, reviewing, or refactoring functions and classes, or when code has code smells, high complexity, primitive obsession, duplicate branches, or pass-through wrappers. | `code-quality` | `0.1.0` |
+| [`codebase-architecture`](skills/codebase-architecture/SKILL.md) | Use when auditing module boundaries, designing new subsystems, or when changes hit shallow wrappers, leaky seams, circular dependencies, or repeated cross-module edits. | `architecture` | `0.1.0` |
+| [`modern-cpp-design`](skills/modern-cpp-design/SKILL.md) | Use when writing, reviewing, or modernizing C++17, C++20, or C++23 code involving ownership, special members, templates, polymorphism, header coupling, or raw pointers. | `cpp` | `0.1.0` |
 | [`skill-authoring-checklist`](skills/skill-authoring-checklist/SKILL.md) | Use when creating, reviewing, or updating a portable agentskills.io SKILL.md file so it passes cross-agent validation and Strict ASD-STE100 checks. | `developer-tools` | `0.1.0` |
 | [`unit-test-design`](skills/unit-test-design/SKILL.md) | Use when writing, expanding, or auditing unit tests, pinning behavior before code changes, or when happy-path tests leave boundaries, branches, or mutants untested. | `testing` | `0.1.0` |
 
