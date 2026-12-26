@@ -23,6 +23,7 @@ These hooks run:
 - `python3 scripts/validate-skills.py`
 - `python3 scripts/sync-catalog.py --check`
 - `python3 scripts/vendor/ste-lint.py --selftest`
+- `python3 -m unittest discover -s tests`
 
 ### 2. Scaffold the Skill
 
@@ -97,6 +98,7 @@ Before committing, regenerate derived files and run all checks:
 python3 scripts/sync-catalog.py
 python3 scripts/validate-skills.py
 python3 scripts/sync-catalog.py --check
+python3 -m unittest discover -s tests -v
 ```
 
 `sync-catalog.py` updates:
@@ -111,6 +113,14 @@ To preview the static site locally:
 
 ```bash
 python3 scripts/build-pages.py --output _site
+```
+
+To run GitHub Actions jobs locally with Docker and `act` (configured via `.actrc`):
+
+```bash
+act --list
+act pull_request -j validate-and-ste-lint
+act pull_request -j scripts-and-tests
 ```
 
 Do not commit `_site/` or `results.sarif`.
@@ -135,8 +145,9 @@ Before opening a PR, confirm:
 - `python3 scripts/vendor/ste-lint.py --baseline 0 skills/<name>/SKILL.md` exits `0`.
 - `python3 scripts/validate-skills.py` exits `0`.
 - `python3 scripts/sync-catalog.py --check` exits `0`.
+- `python3 -m unittest discover -s tests -v` exits `0`.
 - Bundled scripts (if any) are invoked with explicit interpreters (`python3`, `bash`) and use relative links.
 - You tested baseline vs. with-skill scenarios (include brief notes in the PR description).
-- The PR title follows Conventional Commits.
+- The PR title follows Conventional Commits (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `build`, `perf`, or `revert`).
 
-CI automatically runs spec validation, STE-100 linting, manifest validation, markdown/link checks, secret scanning (`gitleaks`), and skill security scanning (`cisco-ai-skill-scanner`).
+CI runs read-only checks through `.github/workflows/ci.yml` (`prepare`, `semantic-pr-title`, `validate-and-ste-lint`, `spec-validators` using `coolapso/agent-skills-validator`, `claude-plugin-validate`, `docs-and-links`, `scripts-and-tests`, `pages-dry-run`, and `workflow-lint` running `actionlint` and `zizmor`) plus the single `ci-gate` status check. Security scanning runs in `.github/workflows/security.yml` (`gitleaks` and `cisco-ai-skill-scanner`). See [docs/CICD.md](docs/CICD.md) for the workflow inventory, security model, and local `act` recipes.

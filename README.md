@@ -104,5 +104,6 @@ python3 scripts/build-pages.py --output _site
 
 - [AGENTS.md](AGENTS.md) — Strict ASD-STE100 instructions for AI agents working in this repo.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Step-by-step authoring, TDD, linting, and PR guide.
+- [docs/CICD.md](docs/CICD.md) — CI/CD architecture, security model, and local testing guide.
 - [docs/PUBLISHING.md](docs/PUBLISHING.md) — 3-tier publishing and marketplace launch runbook.
 - [LICENSE](LICENSE) — MIT License.

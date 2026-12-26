@@ -61,12 +61,14 @@ gh repo edit jatkeshave/skills \
 
 ## Tier 2: Automated CD via GitHub Actions
 
-Release automation runs in two workflows:
+Release automation runs in two chained workflows:
 
-- `.github/workflows/release.yml` uses `release-please` to bump all six manifest version paths from Conventional Commits and create SemVer GitHub Releases.
-- `.github/workflows/publish-registries.yml` runs on `release: [published]` (and `workflow_dispatch`) to push skills to external registries when enabled.
+- `.github/workflows/release.yml` runs `release-please` to bump all six manifest version paths from Conventional Commits and create SemVer GitHub Releases.
+- When `release_created` is `true`, `release.yml` calls `.github/workflows/publish-registries.yml` directly via `workflow_call`, passing `release_tag` and explicit secrets (`CLAWHUB_TOKEN` and `TESSL_TOKEN`, without `secrets: inherit`).
 
-Both registry publishers are opt-in and skip cleanly if secrets are absent.
+GitHub suppresses downstream `on: release: [published]` triggers for releases created with the default `GITHUB_TOKEN`. Chaining through `workflow_call` runs registry publishing after every Release Please release. `publish-registries.yml` also supports `workflow_dispatch` and `release: [published]` for manual runs or PAT-authored releases.
+
+Both registry publishers are opt-in and skip cleanly if secrets are absent or disabled. See [CICD.md](CICD.md) for full workflow permissions, concurrency, and troubleshooting details.
 
 ### ClawHub (`https://clawhub.ai`)
 
@@ -87,7 +89,7 @@ gh secret set CLAWHUB_TOKEN --repo jatkeshave/skills
 gh variable set ENABLE_CLAWHUB --body true --repo jatkeshave/skills
 ```
 
-Notes: ClawHub reads `metadata.version` (falling back to the release tag without `v`, or `0.1.0`) and runs `clawhub skill publish "$dir" --version "$ver"`. Unchanged content is skipped; bump SemVer for new releases.
+Notes: Both `publish-clawhub` and `publish-tessl` resolve each skill version using the shared helper [`scripts/get-skill-version.py`](../scripts/get-skill-version.py). It reads `metadata.version` from `SKILL.md` and falls back to `inputs.release_tag` (or `github.ref_name`, stripping any leading `v`), defaulting to `0.1.0` if neither is valid SemVer. ClawHub runs `clawhub skill publish "$dir" --version "$ver"` and skips unchanged content; bump SemVer for new releases.
 
 ### Tessl (`https://tessl.io`)
 
