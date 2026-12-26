@@ -1,6 +1,18 @@
 name: Publish to Registries
 
 on:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Release tag created by Release Please
+        type: string
+        required: false
+        default: ""
+    secrets:
+      CLAWHUB_TOKEN:
+        required: false
+      TESSL_TOKEN:
+        required: false
   release:
     types:
       - published
@@ -17,15 +29,20 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: read
-  id-token: write
+permissions: {}
+
+concurrency:
+  group: publish-registries
+  cancel-in-progress: false
 
 jobs:
   publish-clawhub:
     name: Publish to ClawHub
-    if: vars.ENABLE_CLAWHUB == 'true' || inputs.publish_clawhub == true
+    if: ${{ vars.ENABLE_CLAWHUB == 'true' || inputs.publish_clawhub == true }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - name: Check ClawHub token
         id: auth
@@ -41,13 +58,21 @@ jobs:
 
       - name: Checkout repository
         if: steps.auth.outputs.configured == 'true'
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js 22
-        if: steps.auth.outputs.configured == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "22"
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        if: steps.auth.outputs.configured == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Set up Python 3.12
+        if: steps.auth.outputs.configured == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
 
       - name: Install and authenticate ClawHub CLI
         if: steps.auth.outputs.configured == 'true'
@@ -60,51 +85,23 @@ jobs:
       - name: Publish skills to ClawHub
         if: steps.auth.outputs.configured == 'true'
         env:
-          FALLBACK_VERSION: ${{ github.ref_name }}
+          FALLBACK_VERSION: ${{ inputs.release_tag || github.ref_name }}
         run: |
           shopt -s nullglob
-          fallback="${FALLBACK_VERSION#v}"
-          if [[ ! "$fallback" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
-            fallback="0.1.0"
-          fi
           for dir in skills/*/; do
             [[ -f "${dir}SKILL.md" ]] || continue
-            ver="$(python3 - "${dir}SKILL.md" "$fallback" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-
-          skill_md = Path(sys.argv[1])
-          fallback = sys.argv[2]
-          text = skill_md.read_text(encoding="utf-8")
-          match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.DOTALL)
-          version = fallback
-          if match:
-              frontmatter = match.group(1)
-              meta_match = re.search(
-                  r"^metadata:\s*\r?\n((?:[ \t]+.*\r?\n?)*)",
-                  frontmatter,
-                  re.MULTILINE,
-              )
-              if meta_match:
-                  ver_match = re.search(
-                      r"^[ \t]+version:\s*[\"']?([^\"'\r\n#]+)",
-                      meta_match.group(1),
-                      re.MULTILINE,
-                  )
-                  if ver_match:
-                      version = ver_match.group(1).strip()
-          print(version)
-          PY
-          )"
+            ver="$(python3 scripts/get-skill-version.py "${dir}SKILL.md" --fallback "$FALLBACK_VERSION")"
             echo "Publishing ${dir} at version ${ver}"
             clawhub skill publish "${dir%/}" --version "$ver"
           done
 
   publish-tessl:
     name: Publish to Tessl
-    if: vars.ENABLE_TESSL == 'true' || inputs.publish_tessl == true
+    if: ${{ vars.ENABLE_TESSL == 'true' || inputs.publish_tessl == true }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - name: Check Tessl token
         id: auth
@@ -120,11 +117,19 @@ jobs:
 
       - name: Checkout repository
         if: steps.auth.outputs.configured == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        if: steps.auth.outputs.configured == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
 
       - name: Set up Tessl CLI
         if: steps.auth.outputs.configured == 'true'
-        uses: tesslio/setup-tessl@v2
+        uses: tesslio/setup-tessl@25ec223fc0da33b41b8044ff5ab2b85235f4f91e # v2
         with:
           token: ${{ secrets.TESSL_TOKEN }}
 
@@ -132,13 +137,9 @@ jobs:
         if: steps.auth.outputs.configured == 'true'
         env:
           TESSL_WORKSPACE: ${{ vars.TESSL_WORKSPACE }}
-          FALLBACK_VERSION: ${{ github.ref_name }}
+          FALLBACK_VERSION: ${{ inputs.release_tag || github.ref_name }}
         run: |
           shopt -s nullglob
-          fallback="${FALLBACK_VERSION#v}"
-          if [[ ! "$fallback" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
-            fallback="0.1.0"
-          fi
           ws_args=()
           if [[ -n "$TESSL_WORKSPACE" ]]; then
             ws_args+=(--workspace "$TESSL_WORKSPACE")
@@ -146,34 +147,7 @@ jobs:
           for dir in skills/*/; do
             [[ -f "${dir}SKILL.md" ]] || continue
             skill_dir="${dir%/}"
-            ver="$(python3 - "${dir}SKILL.md" "$fallback" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-
-          skill_md = Path(sys.argv[1])
-          fallback = sys.argv[2]
-          text = skill_md.read_text(encoding="utf-8")
-          match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.DOTALL)
-          version = fallback
-          if match:
-              frontmatter = match.group(1)
-              meta_match = re.search(
-                  r"^metadata:\s*\r?\n((?:[ \t]+.*\r?\n?)*)",
-                  frontmatter,
-                  re.MULTILINE,
-              )
-              if meta_match:
-                  ver_match = re.search(
-                      r"^[ \t]+version:\s*[\"']?([^\"'\r\n#]+)",
-                      meta_match.group(1),
-                      re.MULTILINE,
-                  )
-                  if ver_match:
-                      version = ver_match.group(1).strip()
-          print(version)
-          PY
-          )"
+            ver="$(python3 scripts/get-skill-version.py "${dir}SKILL.md" --fallback "$FALLBACK_VERSION")"
             echo "Linting and publishing ${skill_dir} at version ${ver}"
             tessl skill lint "$skill_dir"
             tessl skill publish "$skill_dir" "${ws_args[@]}" --version "$ver"
