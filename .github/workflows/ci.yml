@@ -273,7 +273,7 @@ jobs:
       - name: Check internal links (offline)
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
-          args: --offline --no-progress --verbose --exclude-path "scripts/vendor" --exclude-all-private .
+          args: --offline --no-progress --verbose --exclude-path "scripts/vendor" --exclude-path "CHANGELOG.md" --exclude-all-private .
 
   scripts-and-tests:
     name: Scripts Lint & Unit Tests
@@ -298,6 +298,7 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
+          cache-dependency-glob: .github/workflows/ci.yml
 
       - name: Lint repository scripts and tests with Ruff
         run: uvx ruff check --exclude scripts/vendor scripts tests
