@@ -82,7 +82,7 @@ All six workflows set top-level `permissions: {}` and grant only the scopes each
 | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | `push` (`main`), `workflow_dispatch` | `release-please`, `publish-registries` (reusable call) | `release-please`: `contents: write`, `pull-requests: write`; `publish-registries`: `contents: read` | `release-please` (`cancel-in-progress: false`) | 10 min (`release-please`); called jobs use 15 min |
 | [`.github/workflows/publish-registries.yml`](../.github/workflows/publish-registries.yml) | `workflow_call`, `release` (`published`), `workflow_dispatch` | `publish-clawhub`, `publish-tessl` | Both jobs: `contents: read` | `publish-registries` (`cancel-in-progress: false`) | 15 min (`publish-clawhub`, `publish-tessl`) |
 
-[`.github/dependabot.yml`](../.github/dependabot.yml) opens one grouped pull request every Monday for all GitHub Actions dependencies in `/` using commit prefix `chore(deps)`.
+[`.github/dependabot.yml`](../.github/dependabot.yml) opens one grouped pull request every Monday for all GitHub Actions dependencies in `/` using commit prefix `chore(deps)` and a `cooldown` of `default-days: 7`.
 
 ## Job-by-Job Reference
 
@@ -94,7 +94,7 @@ All six workflows set top-level `permissions: {}` and grant only the scopes each
 - **`spec-validators`**: Runs as a `fail-fast: false` matrix over discovered skills when `has_skills` is `true` and skills or workflows change. Runs `coolapso/agent-skills-validator` with `strict: true`. This workflow omits `Flash-Brew-Digital/validate-skill` because `coolapso/agent-skills-validator`, `scripts/validate-skills.py`, and offline `lychee` already cover all required checks with zero Node.js 20 deprecation warnings.
 - **`claude-plugin-validate`**: Runs when Claude plugin files or skills change. Sets up Node.js 24 and runs `npx --yes @anthropic-ai/claude-code plugin validate .`.
 - **`docs-and-links`**: Runs when docs or skills change. Runs `DavidAnson/markdownlint-cli2-action` (ignoring `CHANGELOG.md` and `scripts/vendor/**`) and offline `lycheeverse/lychee-action` (`--offline --no-progress --verbose --exclude-path "scripts/vendor" --exclude-all-private .`).
-- **`scripts-and-tests`**: Runs when scripts or skills change. Sets up Python 3.12 and `uv` (cached), runs `uvx ruff check scripts tests`, conditionally runs Ruff on `skills/*/scripts/*.py` and ShellCheck on `skills/*/scripts/*.sh`, and runs `python3 -m unittest discover -s tests -v`.
+- **`scripts-and-tests`**: Runs when scripts or skills change. Sets up Python 3.12 and `uv` (cached), runs `uvx ruff check --exclude scripts/vendor scripts tests`, conditionally runs Ruff on `skills/*/scripts/*.py` and ShellCheck on `skills/*/scripts/*.sh`, and runs `python3 -m unittest discover -s tests -v`.
 - **`pages-dry-run`**: Runs when Pages inputs or skills change. Builds `_site/` with `python3 scripts/build-pages.py --output _site` and verifies `_site/index.html` and `_site/catalog.json` exist and are non-empty.
 - **`workflow-lint`**: Runs when workflow files change. Runs `reviewdog/action-actionlint` with `reporter: local` (no write permissions needed) and `zizmorcore/zizmor-action` with `advanced-security: false` (CLI-only, failing on findings).
 - **`ci-gate` (`CI Gate`)**: Runs with `if: always()` and `permissions: {}`. Reads `NEEDS_JSON` from `env:`, prints a job status table, and exits `1` if any upstream job ended in `failure` or `cancelled`. Skipped jobs count as passing, so branch protection can require this single status check.
