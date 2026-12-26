@@ -126,13 +126,13 @@ jobs:
         if: github.event_name == 'push' || github.event_name == 'pull_request'
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --offline --no-progress --verbose --exclude-path "scripts/vendor" --exclude-all-private --exclude-mail .
+          args: --offline --no-progress --verbose --exclude-path "scripts/vendor" --exclude-all-private .
 
       - name: Check internal and external links (online)
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --no-progress --verbose --exclude-path "scripts/vendor" --exclude-all-private --exclude-mail .
+          args: --no-progress --verbose --exclude-path "scripts/vendor" --exclude-all-private .
 
   bundled-scripts-lint:
     name: Lint Bundled Skill Scripts
