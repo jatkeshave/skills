@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import re
 import shutil
 import subprocess
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -137,7 +137,7 @@ class TestSkillExamplesAndInstructionCaps(unittest.TestCase):
         order3 = order2.apply(ev2)
         self.assertEqual(order3.state, "delivered")
         self.assertEqual(
-            order3.delivered_at, datetime(2026, 3, 15, 15, 0, tzinfo=timezone.utc)
+            order3.delivered_at, datetime(2026, 3, 15, 15, 0, tzinfo=UTC)
         )
 
     def test_new_skills_instruction_sentences_stay_within_20_words(self) -> None:

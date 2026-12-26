@@ -7,14 +7,14 @@ Stdlib-only Python 3.11+ CLI bundled with skills/codebase-architecture.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from dataclasses import asdict, dataclass, field
 import itertools
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
+from collections import Counter
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
 COMMIT_MARKER = "__COMMIT__:"
 BRACE_RENAME_RE = re.compile(r"\{([^{}]*?)\s*=>\s*([^{}]*?)\}")
@@ -89,18 +89,12 @@ def _parse_nul_delimited_stream(raw_log: str) -> list[CommitRecord]:
             continue
 
         if token.startswith(COMMIT_MARKER):
-            first_nl = token.find("\n")
-            if first_nl == -1:
-                sha = token[len(COMMIT_MARKER) :].strip()
-                current = CommitRecord(sha=sha)
-                commits.append(current)
-                continue
-            sha = token[len(COMMIT_MARKER) : first_nl].strip()
-            current = CommitRecord(sha=sha)
+            header, sep, remainder = token.removeprefix(COMMIT_MARKER).partition("\n")
+            current = CommitRecord(sha=header.strip())
             commits.append(current)
-            token = token[first_nl + 1 :]
-            if not token:
+            if not sep or not remainder:
                 continue
+            token = remainder
 
         if current is None:
             continue
@@ -139,7 +133,7 @@ def parse_git_numstat_stream(raw_log: str) -> list[CommitRecord]:
 
     for line in raw_log.splitlines():
         if line.startswith(COMMIT_MARKER):
-            sha = line[len(COMMIT_MARKER) :].strip()
+            sha = line.removeprefix(COMMIT_MARKER).strip()
             current = CommitRecord(sha=sha)
             commits.append(current)
             continue
