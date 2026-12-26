@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/jatkeshave/skills/compare/v0.2.0...v0.3.0) (2026-12-26)
+
+
+### Features
+
+* **unit-test-design:** add portable unit test design skill ([571789c](https://github.com/jatkeshave/skills/commit/571789c846d4bdbe1eea3b26b91cd0273d42b0bc))
+
+
+### Bug Fixes
+
+* **unit-test-design:** address review CLI, coverage, and STE-100 findings ([1f79bdc](https://github.com/jatkeshave/skills/commit/1f79bdcc63994fdb731b5aa48ab07ce1d14d84ea))
+
 ## [0.2.0](https://github.com/jatkeshave/skills/compare/v0.1.0...v0.2.0) (2026-12-26)
 
 
