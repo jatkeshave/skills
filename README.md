@@ -1,0 +1,107 @@
+# Skills
+
+[![CI](https://github.com/jatkeshave/skills/actions/workflows/ci.yml/badge.svg)](https://github.com/jatkeshave/skills/actions/workflows/ci.yml)
+[![Security](https://github.com/jatkeshave/skills/actions/workflows/security.yml/badge.svg)](https://github.com/jatkeshave/skills/actions/workflows/security.yml)
+[![Pages](https://github.com/jatkeshave/skills/actions/workflows/pages.yml/badge.svg)](https://jatkeshave.github.io/skills/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+Portable AI agent skills following the [agentskills.io](https://agentskills.io) specification and Strict ASD-STE100 writing rules. One flat `skills/<name>/SKILL.md` source serves Antigravity, Claude Code, Cursor, OpenAI Codex, Gemini CLI, OpenCode, and `npx skills`.
+
+Browse the static catalog at [jatkeshave.github.io/skills](https://jatkeshave.github.io/skills/).
+
+## Quick Install
+
+### Universal (`skills.sh`)
+
+```bash
+npx skills add jatkeshave/skills
+```
+
+Or with Bun:
+
+```bash
+bunx skills add jatkeshave/skills
+```
+
+### Claude Code
+
+```text
+/plugin marketplace add jatkeshave/skills
+```
+
+### Gemini CLI
+
+```bash
+gemini extensions install https://github.com/jatkeshave/skills
+```
+
+### GitHub CLI (`gh skill`)
+
+```bash
+gh skill install jatkeshave/skills
+```
+
+### Playbooks
+
+```bash
+npx playbooks add skill jatkeshave/skills
+```
+
+### Other Agents
+
+| Client | Manifest / Config | Usage |
+| --- | --- | --- |
+| **Antigravity** | `.agents/skills.json`, `.antigravity-plugin/plugin.json` | Open the repo as a workspace or install it as a plugin. |
+| **Cursor** | `.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json` | Load as a Cursor plugin or install via `npx skills add jatkeshave/skills`. |
+| **OpenAI Codex** | `.agents/plugins/marketplace.json` | Add the marketplace or clone skills into `.agents/skills/`. |
+| **OpenCode** | `opencode.json` | Clone the repo (reads `skills.paths: ["skills"]`) or install via `npx skills`. |
+
+## Skills Catalog
+
+<!-- SKILLS:START -->
+
+| Skill | Description | Category | Version |
+| --- | --- | --- | --- |
+| [`skill-authoring-checklist`](skills/skill-authoring-checklist/SKILL.md) | Use when creating, reviewing, or updating a portable agentskills.io SKILL.md file so it passes cross-agent validation and Strict ASD-STE100 checks. | `developer-tools` | `0.1.0` |
+
+<!-- SKILLS:END -->
+
+## Creating a New Skill
+
+1. Install offline Git hooks:
+
+   ```bash
+   pre-commit install
+   ```
+
+2. Scaffold a new skill directory from `templates/SKILL.md.tmpl`:
+
+   ```bash
+   python3 scripts/new-skill.py <name> --description "Use when ..." --category "<category>"
+   ```
+
+3. Edit `skills/<name>/SKILL.md` in Strict ASD-STE100 style and check it with the linter:
+
+   ```bash
+   python3 scripts/vendor/ste-lint.py --baseline 0 skills/<name>/SKILL.md
+   ```
+
+4. Sync catalog files and validate the repository:
+
+   ```bash
+   python3 scripts/sync-catalog.py
+   python3 scripts/validate-skills.py
+   ```
+
+To build the static GitHub Pages catalog locally:
+
+```bash
+python3 scripts/build-pages.py --output _site
+```
+
+## Documentation
+
+- [AGENTS.md](AGENTS.md) — Strict ASD-STE100 instructions for AI agents working in this repo.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Step-by-step authoring, TDD, linting, and PR guide.
+- [docs/PUBLISHING.md](docs/PUBLISHING.md) — 3-tier publishing and marketplace launch runbook.
+- [LICENSE](LICENSE) — MIT License.

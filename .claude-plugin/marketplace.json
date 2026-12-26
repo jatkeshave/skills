@@ -1,0 +1,23 @@
+{
+  "name": "jatkeshave-skills",
+  "owner": {
+    "name": "Keshav Jat",
+    "email": "jatkeshave@gmail.com"
+  },
+  "metadata": {
+    "description": "Reusable Agent Skills for AI coding assistants.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "jatkeshave-skills",
+      "description": "Reusable Agent Skills for AI coding assistants.",
+      "version": "0.1.0",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/skill-authoring-checklist"
+      ]
+    }
+  ]
+}

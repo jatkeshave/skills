@@ -1,0 +1,9 @@
+{
+  "name": "jatkeshave-skills",
+  "displayName": "Keshav Jat Skills",
+  "version": "0.1.0",
+  "description": "Reusable Agent Skills for AI coding assistants.",
+  "publisher": "jatkeshave",
+  "repository": "https://github.com/jatkeshave/skills",
+  "license": "MIT"
+}

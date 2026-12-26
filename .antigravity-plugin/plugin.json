@@ -1,0 +1,17 @@
+{
+  "name": "jatkeshave-skills",
+  "displayName": "Keshav Jat Skills",
+  "version": "0.1.0",
+  "description": "Reusable Agent Skills for AI coding assistants.",
+  "author": {
+    "name": "Keshav Jat",
+    "url": "https://github.com/jatkeshave"
+  },
+  "homepage": "https://github.com/jatkeshave/skills",
+  "repository": "https://github.com/jatkeshave/skills",
+  "suggestedPrompts": [
+    "Review my SKILL.md against the skill-authoring-checklist.",
+    "Check a new skill draft for frontmatter, structure, and clarity issues.",
+    "Help me scaffold a new reusable Agent Skill in this repository."
+  ]
+}

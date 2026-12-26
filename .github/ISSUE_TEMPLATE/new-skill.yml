@@ -1,0 +1,77 @@
+name: New Skill Proposal
+description: Propose a new reusable Agent Skill for this repository
+title: "feat(skill): "
+labels:
+  - enhancement
+  - new-skill
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to propose a new skill under `skills/<skill-name>/SKILL.md`.
+        All skills must follow the `agentskills.io` specification and Strict ASD-STE100 style.
+
+  - type: input
+    id: skill-name
+    attributes:
+      label: Skill Name (kebab-case)
+      description: Folder name under `skills/` (lowercase letters, numbers, and hyphens only).
+      placeholder: example-skill-name
+    validations:
+      required: true
+
+  - type: input
+    id: category
+    attributes:
+      label: Category
+      description: Primary category placed inside `metadata.category`.
+      placeholder: authoring, testing, debugging, documentation, devtools
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Trigger Description
+      description: Explain when an agent should load this skill (start with "Use when ...").
+      placeholder: Use when ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What recurring failure or ambiguity does this skill solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: tdd-scenarios
+    attributes:
+      label: TDD Scenarios
+      description: List baseline scenarios to test before writing the skill and verification scenarios to run after writing it.
+      placeholder: |
+        1. Baseline scenario: ...
+        2. Verification scenario: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: bundled-assets
+    attributes:
+      label: Bundled Scripts or References
+      description: List any optional `scripts/`, `references/`, or `assets/` files the skill needs.
+      placeholder: None (SKILL.md only)
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Authoring Requirements
+      options:
+        - label: I will write `SKILL.md` using Strict ASD-STE100 and pass `ste-lint.py --baseline 0`.
+          required: true
+        - label: I will run `scripts/validate-skills.py` and `scripts/sync-catalog.py` before opening the PR.
+          required: true

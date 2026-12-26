@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/jatkeshave/skills",
+  "owner": "jatkeshave",
+  "repo": "skills",
+  "skills": [
+    {
+      "name": "skill-authoring-checklist",
+      "description": "Use when creating, reviewing, or updating a portable agentskills.io SKILL.md file so it passes cross-agent validation and Strict ASD-STE100 checks.",
+      "license": "MIT",
+      "compatibility": "",
+      "metadata": {
+        "version": "0.1.0",
+        "author": "Keshav Jat",
+        "category": "developer-tools",
+        "tags": "skills,agentskills,ste100,authoring"
+      },
+      "path": "skills/skill-authoring-checklist"
+    }
+  ]
+}

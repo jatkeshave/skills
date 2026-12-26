@@ -1,0 +1,165 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate-and-ste-lint:
+    name: Validate Skills & STE Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run STE linter self-test
+        run: python3 scripts/vendor/ste-lint.py --selftest
+
+      - name: Validate skills
+        run: python3 scripts/validate-skills.py --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Check catalog synchronization
+        run: python3 scripts/sync-catalog.py --check
+
+  discover-skills:
+    name: Discover Skills
+    runs-on: ubuntu-latest
+    outputs:
+      skills: ${{ steps.discover.outputs.skills }}
+      has_skills: ${{ steps.discover.outputs.has_skills }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find skill directories
+        id: discover
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          skills_dir = Path("skills")
+          dirs = sorted(
+              str(p.parent)
+              for p in skills_dir.glob("*/SKILL.md")
+              if p.is_file()
+          ) if skills_dir.is_dir() else []
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"skills={json.dumps(dirs)}\n")
+              fh.write(f"has_skills={'true' if dirs else 'false'}\n")
+          PY
+
+  spec-validators:
+    name: Spec Validators (${{ matrix.skill }})
+    needs: discover-skills
+    if: needs.discover-skills.outputs.has_skills == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        skill: ${{ fromJson(needs.discover-skills.outputs.skills) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run coolapso/agent-skills-validator
+        uses: coolapso/agent-skills-validator@v0
+        with:
+          path: ${{ matrix.skill }}
+          strict: true
+
+      - name: Run Flash-Brew-Digital/validate-skill
+        uses: Flash-Brew-Digital/validate-skill@v1
+        with:
+          path: ${{ matrix.skill }}
+          validate-references: true
+
+  claude-plugin-validate:
+    name: Validate Claude Plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate plugin manifest
+        run: npx --yes @anthropic-ai/claude-code plugin validate .
+
+  docs-and-links:
+    name: Docs Lint & Link Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Lint Markdown files
+        uses: DavidAnson/markdownlint-cli2-action@v25.1.0
+        with:
+          globs: |
+            **/*.md
+            !scripts/vendor/**
+
+      - name: Check internal links (offline)
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --offline --no-progress --verbose --exclude-path "scripts/vendor" --exclude-all-private --exclude-mail .
+
+      - name: Check internal and external links (online)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --verbose --exclude-path "scripts/vendor" --exclude-all-private --exclude-mail .
+
+  bundled-scripts-lint:
+    name: Lint Bundled Skill Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect bundled scripts
+        id: detect
+        run: |
+          shopt -s nullglob
+          py_files=(skills/*/scripts/*.py)
+          sh_files=(skills/*/scripts/*.sh)
+          {
+            echo "has_py=$([[ ${#py_files[@]} -gt 0 ]] && echo true || echo false)"
+            echo "has_sh=$([[ ${#sh_files[@]} -gt 0 ]] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up uv
+        if: steps.detect.outputs.has_py == 'true'
+        uses: astral-sh/setup-uv@v5
+
+      - name: Lint bundled Python scripts with Ruff
+        if: steps.detect.outputs.has_py == 'true'
+        run: uvx ruff check skills/*/scripts/*.py
+
+      - name: Lint bundled shell scripts with ShellCheck
+        if: steps.detect.outputs.has_sh == 'true'
+        run: shellcheck skills/*/scripts/*.sh

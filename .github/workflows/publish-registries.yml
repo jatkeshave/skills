@@ -1,0 +1,180 @@
+name: Publish to Registries
+
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      publish_clawhub:
+        description: Publish skills to ClawHub
+        required: false
+        type: boolean
+        default: false
+      publish_tessl:
+        description: Publish skills to Tessl
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish-clawhub:
+    name: Publish to ClawHub
+    if: vars.ENABLE_CLAWHUB == 'true' || inputs.publish_clawhub == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check ClawHub token
+        id: auth
+        env:
+          CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
+        run: |
+          if [[ -z "$CLAWHUB_TOKEN" ]]; then
+            echo "::notice::CLAWHUB_TOKEN secret is empty; skipping ClawHub publish."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.auth.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        if: steps.auth.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install and authenticate ClawHub CLI
+        if: steps.auth.outputs.configured == 'true'
+        env:
+          CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
+        run: |
+          npm install --global clawhub
+          clawhub login --token "$CLAWHUB_TOKEN"
+
+      - name: Publish skills to ClawHub
+        if: steps.auth.outputs.configured == 'true'
+        env:
+          FALLBACK_VERSION: ${{ github.ref_name }}
+        run: |
+          shopt -s nullglob
+          fallback="${FALLBACK_VERSION#v}"
+          if [[ ! "$fallback" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            fallback="0.1.0"
+          fi
+          for dir in skills/*/; do
+            [[ -f "${dir}SKILL.md" ]] || continue
+            ver="$(python3 - "${dir}SKILL.md" "$fallback" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          skill_md = Path(sys.argv[1])
+          fallback = sys.argv[2]
+          text = skill_md.read_text(encoding="utf-8")
+          match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.DOTALL)
+          version = fallback
+          if match:
+              frontmatter = match.group(1)
+              meta_match = re.search(
+                  r"^metadata:\s*\r?\n((?:[ \t]+.*\r?\n?)*)",
+                  frontmatter,
+                  re.MULTILINE,
+              )
+              if meta_match:
+                  ver_match = re.search(
+                      r"^[ \t]+version:\s*[\"']?([^\"'\r\n#]+)",
+                      meta_match.group(1),
+                      re.MULTILINE,
+                  )
+                  if ver_match:
+                      version = ver_match.group(1).strip()
+          print(version)
+          PY
+          )"
+            echo "Publishing ${dir} at version ${ver}"
+            clawhub skill publish "${dir%/}" --version "$ver"
+          done
+
+  publish-tessl:
+    name: Publish to Tessl
+    if: vars.ENABLE_TESSL == 'true' || inputs.publish_tessl == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Tessl token
+        id: auth
+        env:
+          TESSL_TOKEN: ${{ secrets.TESSL_TOKEN }}
+        run: |
+          if [[ -z "$TESSL_TOKEN" ]]; then
+            echo "::notice::TESSL_TOKEN secret is empty; skipping Tessl publish."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.auth.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Tessl CLI
+        if: steps.auth.outputs.configured == 'true'
+        uses: tesslio/setup-tessl@v2
+        with:
+          token: ${{ secrets.TESSL_TOKEN }}
+
+      - name: Lint and publish skills to Tessl
+        if: steps.auth.outputs.configured == 'true'
+        env:
+          TESSL_WORKSPACE: ${{ vars.TESSL_WORKSPACE }}
+          FALLBACK_VERSION: ${{ github.ref_name }}
+        run: |
+          shopt -s nullglob
+          fallback="${FALLBACK_VERSION#v}"
+          if [[ ! "$fallback" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            fallback="0.1.0"
+          fi
+          ws_args=()
+          if [[ -n "$TESSL_WORKSPACE" ]]; then
+            ws_args+=(--workspace "$TESSL_WORKSPACE")
+          fi
+          for dir in skills/*/; do
+            [[ -f "${dir}SKILL.md" ]] || continue
+            skill_dir="${dir%/}"
+            ver="$(python3 - "${dir}SKILL.md" "$fallback" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          skill_md = Path(sys.argv[1])
+          fallback = sys.argv[2]
+          text = skill_md.read_text(encoding="utf-8")
+          match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.DOTALL)
+          version = fallback
+          if match:
+              frontmatter = match.group(1)
+              meta_match = re.search(
+                  r"^metadata:\s*\r?\n((?:[ \t]+.*\r?\n?)*)",
+                  frontmatter,
+                  re.MULTILINE,
+              )
+              if meta_match:
+                  ver_match = re.search(
+                      r"^[ \t]+version:\s*[\"']?([^\"'\r\n#]+)",
+                      meta_match.group(1),
+                      re.MULTILINE,
+                  )
+                  if ver_match:
+                      version = ver_match.group(1).strip()
+          print(version)
+          PY
+          )"
+            echo "Linting and publishing ${skill_dir} at version ${ver}"
+            tessl skill lint "$skill_dir"
+            tessl skill publish "$skill_dir" "${ws_args[@]}" --version "$ver"
+          done

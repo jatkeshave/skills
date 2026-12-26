@@ -1,0 +1,41 @@
+---
+name: {{NAME}}
+description: {{DESCRIPTION}}
+license: {{LICENSE}}
+metadata:
+  version: "{{VERSION}}"
+  author: "{{AUTHOR}}"
+  category: "{{CATEGORY}}"
+  tags: "{{TAGS}}"
+---
+
+# {{TITLE}}
+
+Describe what this skill does in one short sentence.
+
+## When to Use This Skill
+
+- Use this skill when a user asks for this task.
+- Do not use this skill when another tool solves the task directly.
+
+## Procedure
+
+1. Read the input files before you edit anything.
+2. Review the required constraints.
+3. Run the relevant command to complete the task.
+4. Compare the output against the acceptance criteria.
+5. Report the result and any open risks.
+
+## Rules
+
+- Keep each instruction short and active.
+- Put reusable commands in `scripts/`.
+- Put long reference notes in `references/`.
+- Put static templates in `assets/`.
+- Do not add speculative steps or unused options.
+
+## Verification
+
+1. Run `python3 scripts/vendor/ste-lint.py --baseline 0 skills/{{NAME}}/SKILL.md`.
+2. Run `python3 scripts/validate-skills.py`.
+3. Resolve each hard error before you commit.

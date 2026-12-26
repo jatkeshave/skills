@@ -1,0 +1,18 @@
+repos:
+  - repo: local
+    hooks:
+      - id: validate-skills
+        name: Validate skills
+        entry: python3 scripts/validate-skills.py
+        language: system
+        pass_filenames: false
+      - id: sync-catalog-check
+        name: Check catalog sync
+        entry: python3 scripts/sync-catalog.py --check
+        language: system
+        pass_filenames: false
+      - id: ste-lint-selftest
+        name: Run ste-lint self-test
+        entry: python3 scripts/vendor/ste-lint.py --selftest
+        language: system
+        pass_filenames: false

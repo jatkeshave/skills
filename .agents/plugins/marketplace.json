@@ -1,0 +1,24 @@
+{
+  "name": "jatkeshave-skills",
+  "interface": {
+    "displayName": "Keshav Jat Skills",
+    "description": "Reusable Agent Skills for AI coding assistants."
+  },
+  "plugins": [
+    {
+      "name": "jatkeshave-skills",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "skills": [
+        "./skills/skill-authoring-checklist"
+      ]
+    }
+  ]
+}
