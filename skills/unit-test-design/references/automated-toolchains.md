@@ -6,13 +6,14 @@ Use tool-first automation to check invariants, parser safety, branch coverage, a
 
 1. Probe built-in toolchain runners and installed project dev dependencies first.
 2. Built-in stdlib runners (such as Go `testing/quick`, `go test -fuzz`, `go test -coverprofile`, and Python `unittest`) need zero package installation. Run them in every environment, even under tight deadlines.
-3. When a standard ecosystem tool is missing, install it strictly in dev scope (`devDependencies`, `--dev`, `[dev-dependencies]`) if repository rules and network access permit.
+3. When an ecosystem tool is missing, install it in dev scope only if repository rules and network access permit.
 4. Never change production dependency manifests for test-only tools.
 5. If offline sandbox rules or locked-manifest rules block package installation:
-   - Run the exact probe or install command once so you have real evidence.
-   - Report the exact blocked command and error message in your completion report.
+   - Run a read-only probe command (`which`, `npx --no-install`, or `python3 -c "import ..."`) to capture real evidence.
+   - Never run package install commands when repository rules lock dependency manifests.
+   - Report the exact probe command and error message in your completion report.
    - Never fabricate coverage percentages or mutation kill counts.
-   - Write a deterministic seeded generative/metamorphic loop in the built-in test runner and inspect operator/boundary mutants systematically as a stated fallback.
+   - Write a deterministic seeded generator loop in the built-in test runner and inspect mutants manually as a stated fallback.
 
 ---
 
@@ -20,11 +21,11 @@ Use tool-first automation to check invariants, parser safety, branch coverage, a
 
 | Capability | Python | TypeScript / JavaScript | Go | Rust | Java / Kotlin |
 | --- | --- | --- | --- | --- | --- |
-| **Property-Based (`QuickCheck` style)** | `Hypothesis` (`pip install --dev hypothesis`) | `fast-check` (`npm i -D fast-check`) | Stdlib `testing/quick` or `pgregory.net/rapid` | `proptest` (`cargo add --dev proptest`) | `jqwik` (`net.jqwik:jqwik`) |
+| **Property-Based (`QuickCheck` style)** | `Hypothesis` (`uv add --dev hypothesis` or `pip install hypothesis`) | `fast-check` (`npm i -D fast-check`) | Stdlib `testing/quick` or `pgregory.net/rapid` | `proptest` (`cargo add --dev proptest`) | `jqwik` (`net.jqwik:jqwik`) |
 | **Unit Fuzzing** | `atheris` or `Hypothesis` byte/text strategies | `fast-check` (`fc.string()`, `fc.uint8Array()`) | Stdlib `go test -fuzz=FuzzX -fuzztime=10s` | `cargo-fuzz` or `bolero` | `Jazzer` (`@FuzzTest`) |
 | **Combinatorial Generators** | `allpairspy` or `itertools.product` | `fast-cartesian` or `fc.record` | Table matrix + `testing/quick` | `proptest` tuple strategies | JUnit `@ParameterizedTest` + `@MethodSource` |
-| **Scoped Branch Coverage** | `pytest --cov=<mod> --cov-branch` | `npx vitest run --coverage` / `jest --coverage` | `go test -coverprofile=cov.out ./... && go tool cover -func=cov.out` | `cargo llvm-cov --branch` | `mvn test jacoco:report` |
-| **File-Scoped Mutation** | `mutmut run --paths-to-mutate <file.py>` | `npx stryker run --mutate <file.ts>` | `go-mutesting <file.go>` | `cargo mutants --file <file.rs>` | `mvn org.pitest:pitest-maven:mutationCoverage -DtargetClasses=<pkg.Cls> -DtargetTests=<pkg.ClsTest>` |
+| **Scoped Branch / Block Coverage** | `pytest --cov=<mod> --cov-branch` | `npx vitest run --coverage` / `jest --coverage` | `go test -coverprofile=cov.out ./... && go tool cover -func=cov.out` (statement coverage only, Go has no native branch flag) | `cargo +nightly llvm-cov --branch` | `mvn test jacoco:report` |
+| **File-Scoped Mutation** | `mutmut run` (set `paths_to_mutate` in `pyproject.toml`, or `mutmut run "<mod>*"`) | `npx stryker run --mutate <file.ts>` | `go-mutesting <file.go>` | `cargo mutants --file <file.rs>` | `mvn org.pitest:pitest-maven:mutationCoverage -DtargetClasses=<pkg.Cls> -DtargetTests=<pkg.ClsTest>` |
 
 ---
 
@@ -45,7 +46,7 @@ Always print or preserve the failing seed so any discovered counterexample becom
 Apply Metamorphic Testing when no simple single-input oracle exists:
 
 1. **Monotonicity:** Raising `subtotal` or `loyalty_years` while holding flags fixed never decreases the resulting discount (`f(x + k) >= f(x)`).
-2. **Restriction / suppression:** Enabling a restriction flag (such as `is_blackout = True` or adding a search filter) never produces a larger result than with the flag disabled.
+2. **Restriction:** Enabling a restriction flag (such as `is_blackout = True`) never yields a larger output than disabling it.
 3. **Permutation / partition invariance:** Reordering commutative items or splitting valid non-overlapping batches yields the same final balance.
 
 ## 5. Fuzz Testing (Unit Fuzzing)
@@ -62,7 +63,7 @@ Apply Fuzz Testing (Unit Fuzzing) to every parser, decoder, validator, serialize
 
 Apply automated Combinatorial Test Design when three or more configuration flags or enum parameters interact:
 
-1. Use `allpairspy`, generator combinators, or full Cartesian generators (when total combinations stay under ~64 fast in-memory cases) to exercise multi-flag interactions systematically.
+1. Use `allpairspy`, generator combinators, or small Cartesian matrices (under 64 in-memory cases) to test multi-flag interactions.
 2. Filter impossible domain combinations inside a generator precondition rather than omitting entire flags.
 
 ## 7. Contract Testing (Design by Contract Unit Tests)
@@ -70,7 +71,7 @@ Apply automated Combinatorial Test Design when three or more configuration flags
 Apply unit-level Contract Testing (Design by Contract unit tests) to pin preconditions, postconditions, representation invariants, and shared interface contracts:
 
 1. **Preconditions:** Out-of-contract arguments return the documented error or exception immediately before changing any state.
-2. **Error-rollback postconditions:** When a mutating method rejects an input or batch item, assert that observable state matches the pre-call state. Retry follow-up calls with every candidate key or ID—including the rejected ID with valid data—to prove maps stayed clean.
+2. **Error-rollback postconditions:** After any error return, assert that observable state matches pre-call state. Retry every candidate ID, including the fixed rejected ID, to prove maps stayed clean.
 3. **Shared interface contract suites:** When several types implement one interface, write one shared contract test helper. Run every implementation through that helper.
 
 ## 8. Mutation Testing and Mutant Killing

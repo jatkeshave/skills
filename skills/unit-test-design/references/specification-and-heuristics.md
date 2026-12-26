@@ -27,7 +27,7 @@ Defects cluster at partition edges where `<` changes to `<=`. Always apply 3-val
 Apply Domain Analysis Testing when two or more numeric variables interact in linear inequalities or dependent ranges (such as `used + reserved <= limit`).
 
 1. Pick `ON` points directly on the border equation.
-2. Pick `OFF` points one unit outside the border on the rejected side.
+2. Pick `OFF` points one unit onto the opposite side of the border from `ON`. That means the rejected side for `<=` or `>=`, and the accepted side for `<` or `>`.
 3. Pick `IN` interior points well inside the valid region.
 4. Pick `OUT` exterior points well outside the valid region.
 
@@ -35,8 +35,8 @@ Apply Domain Analysis Testing when two or more numeric variables interact in lin
 
 Apply Decision Table Testing and Cause-Effect Graphing when business rules depend on coupled boolean causes or multi-tier conditions.
 
-1. List all input causes (conditions) as table rows.
-2. Map cause combinations to output effects (actions and return values) as rule columns.
+1. Sketch a boolean graph linking input causes to output effects through `AND`, `OR`, `NOT`, and mask constraints.
+2. Convert the graph into decision-table cause rows and output effect rule columns.
 3. Collapse impossible cause combinations explicitly.
 4. Write at least one test case for every remaining rule column.
 5. Check stacked rules (for example, employee flag plus coupon flag active together) and suppression flags (such as blackout overrides).
@@ -71,7 +71,7 @@ Apply the Classification Tree Method when inputs contain nested records, option 
 Apply Pairwise Testing (`All-Pairs`) or Orthogonal Array Testing (`OATS`) when three or more independent discrete parameters create combinatorial explosion.
 
 1. Use `All-Pairs` tables so every pair of parameter values appears together in at least one test row.
-2. Use `OATS` balanced arrays when every factor combination needs equal statistical weight across levels.
+2. Use `OATS` balanced arrays so every pair of factor levels appears an equal number of times.
 3. Pin any known high-risk 3-way combination as an explicit extra row alongside the pairwise table.
 
 ### 9. Syntax Testing
@@ -96,9 +96,9 @@ Target known fault magnets directly:
 - `0`, `-0`, `-1`, `1`, `NaN`, `Infinity`, signed integer overflow, and integer floor-division truncation.
 - Duplicate keys, unsorted slices, aliased references, leap days, daylight-saving transitions, and negative durations.
 
-### 11. `` `ZOMBIES` `` Unit Testing
+### 11. `ZOMBIES` Unit Testing
 
-Build test suites incrementally with `` `ZOMBIES` `` (**Z**ero, **O**ne, **M**any, **B**oundary, **I**nterface, **E**xception, **S**imple):
+Build test suites incrementally with `ZOMBIES` (**Z**ero, **O**ne, **M**any, **B**oundary, **I**nterface, **E**xception, **S**imple):
 
 - **Zero:** Empty collection, zero count, `nil` slice, zero balance.
 - **One:** Single element or single state step.
@@ -108,9 +108,9 @@ Build test suites incrementally with `` `ZOMBIES` `` (**Z**ero, **O**ne, **M**an
 - **Exception:** Every error sentinel, rejected state, and rollback guarantee.
 - **Simple:** Keep each test scenario focused on one behavioral claim.
 
-### 12. `` `Right-BICEP` `` Unit Testing
+### 12. `Right-BICEP` Unit Testing
 
-Audit functional behavior with `` `Right-BICEP` `` (**R**ight, **B**oundary, **I**nverse, **C**ross-check, **E**rror, **P**erformance):
+Audit functional behavior with `Right-BICEP` (**R**ight, **B**oundary, **I**nverse, **C**ross-check, **E**rror, **P**erformance):
 
 - **Right:** Does valid input produce the expected domain result?
 - **Boundary:** Do all numeric, collection, and state edges behave as specified?
@@ -119,19 +119,19 @@ Audit functional behavior with `` `Right-BICEP` `` (**R**ight, **B**oundary, **I
 - **Error:** Do invalid inputs and failed preconditions return errors cleanly without partial state corruption?
 - **Performance:** Do pathological inputs stay within linear or bounded step counts without hangs?
 
-### 13. `` `CORRECT` `` Boundary Conditions
+### 13. `CORRECT` Boundary Conditions
 
-Check every parameter and field against `` `CORRECT` `` (**C**onformance, **O**rdering, **R**ange, **R**eference, **E**xistence, **C**ardinality, **T**ime):
+Check every parameter and field against `CORRECT` (**C**onformance, **O**rdering, **R**ange, **R**eference, **E**xistence, **C**ardinality, **T**ime):
 
 - **Conformance:** Does the value match the required format or grammar?
 - **Ordering:** Does behavior hold for sorted, reverse-sorted, and unsorted inputs?
 - **Range:** Are values below minimum, at minimum, at maximum, and above maximum handled?
 - **Reference:** What external state or prior call must exist first, and does a failed call leave references clean?
 - **Existence:** What happens when an entry is missing, `nil`, empty, or zero?
-- **Cardinality:** Does the unit obey the `` `0-1-N` `` rule?
+- **Cardinality:** Does the unit obey the `0-1-N` rule?
 - **Time:** Are ordering, timeouts, retries, and deterministic clock boundaries tested?
 
-### 14. The `` `0-1-N` `` Rule
+### 14. The `0-1-N` Rule
 
 Never test only `0` and `1`, or jump straight to `N`:
 

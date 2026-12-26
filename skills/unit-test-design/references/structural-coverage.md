@@ -7,13 +7,13 @@ Use these white-box techniques after drafting specification tests to expose hidd
 Statement Coverage (also called Line Coverage) measures which executable lines ran at least once.
 
 1. Treat 100% Statement Coverage strictly as a dead-code floor, never as a completion target.
-2. Remember that a single happy-path call can execute 100% of lines while leaving off-by-one operators, short-circuited boolean operands, and partial state mutations untested.
+2. One happy-path call can hit 100% of lines. Off-by-one operators, masked boolean operands, and dirty error states still survive.
 
 ## 2. Branch Coverage (Decision Coverage)
 
 Branch Coverage (also called Decision Coverage) requires every control-flow decision to evaluate to both `true` and `false`.
 
-1. List every `if`, `else if`, ternary expression, `switch` or `match` arm, default fallthrough, early `return`, loop guard, and `catch` or error branch.
+1. List every `if`, `else if`, ternary, `switch` or `match` arm, default arm, early `return`, loop guard, and error branch.
 2. Write tests that force both the taken path and the not-taken path of each decision.
 3. Check implicit branches such as short-circuit guards (`a && b`, `a || b`) and `nil` or empty-input early exits.
 
@@ -21,7 +21,7 @@ Branch Coverage (also called Decision Coverage) requires every control-flow deci
 
 Condition Coverage requires each atomic boolean sub-expression inside a decision to evaluate to `true` at least once and `false` at least once.
 
-1. Do not rely on Condition Coverage alone, because `A = true, B = false` and `A = false, B = true` flip both operands of `A || B` while keeping the overall decision `true` both times.
+1. Do not rely on Condition Coverage alone. Pairs `(T, F)` and `(F, T)` flip both operands of `A || B` while keeping the outcome `true`.
 2. Apply Multiple Condition Coverage (all $2^N$ truth-table rows) when a high-risk decision combines $N \le 3$ atomic conditions (`4` or `8` rows).
 3. When $N > 3$ or short-circuit evaluation makes $2^N$ rows redundant, apply `MC/DC`.
 
@@ -45,7 +45,7 @@ Without row `(T, F, F)`, a mutant that drops `B` (`A || C`) passes 100% statemen
 Use Control Flow Graph testing, Cyclomatic Complexity unit testing, and Basis Path Testing (Path Coverage) to bound independent execution paths.
 
 1. Sketch the Control Flow Graph nodes (entry, basic blocks, decision splits, loop back-edges, early returns, and error exits).
-2. Compute Cyclomatic Complexity $V(G) = E - N + 2P$, or count binary decision predicates plus `1` (counting `K - 1` for a `K`-arm `switch`).
+2. Compute Cyclomatic Complexity $V(G) = E - N + 2P$ from edges `E`, nodes `N`, and connected components `P`. Alternatively, count binary decisions and `&&` or `||` operators plus `1`.
 3. Select $V(G)$ independent basis paths. Start with the simplest entry-to-exit path, then flip one new decision per path until every edge runs.
 4. Write one unit test per basis path when feasible, and mark any structurally infeasible path explicitly.
 
