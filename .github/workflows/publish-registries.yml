@@ -67,6 +67,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+          package-manager-cache: false
 
       - name: Set up Python 3.12
         if: steps.auth.outputs.configured == 'true'
@@ -78,6 +79,8 @@ jobs:
         if: steps.auth.outputs.configured == 'true'
         env:
           CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
+        # ClawHub CLI is installed globally without a repository package.json/lockfile.
+        # zizmor: ignore[adhoc-packages]
         run: |
           npm install --global clawhub
           clawhub login --token "$CLAWHUB_TOKEN"

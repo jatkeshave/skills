@@ -37,7 +37,8 @@ jobs:
     if: ${{ needs.release-please.outputs.release_created == 'true' }}
     permissions:
       contents: read
-    uses: ./.github/workflows/publish-registries.yml
+    # Keep workspace-relative './' syntax for actionlint compatibility (older actionlint rejects '$/').
+    uses: ./.github/workflows/publish-registries.yml # zizmor: ignore[self-repository]
     with:
       release_tag: ${{ needs.release-please.outputs.tag_name }}
     secrets:
