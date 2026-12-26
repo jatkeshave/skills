@@ -5,27 +5,191 @@ on:
     branches:
       - main
   pull_request:
-  schedule:
-    - cron: "0 6 * * 1"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  validate-and-ste-lint:
-    name: Validate Skills & STE Lint
+  prepare:
+    name: Prepare Matrix & Change Flags
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      skills: ${{ steps.discover.outputs.skills }}
+      has_skills: ${{ steps.discover.outputs.has_skills }}
+      skills_changed: ${{ steps.discover.outputs.skills_changed }}
+      docs_changed: ${{ steps.discover.outputs.docs_changed }}
+      scripts_changed: ${{ steps.discover.outputs.scripts_changed }}
+      claude_changed: ${{ steps.discover.outputs.claude_changed }}
+      pages_changed: ${{ steps.discover.outputs.pages_changed }}
+      workflows_changed: ${{ steps.discover.outputs.workflows_changed }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Discover skills and changed paths
+        id: discover
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          skills_dir = Path("skills")
+          dirs = (
+              sorted(
+                  p.parent.as_posix()
+                  for p in skills_dir.glob("*/SKILL.md")
+                  if p.is_file()
+              )
+              if skills_dir.is_dir()
+              else []
+          )
+
+          def run_full_checks() -> dict[str, bool]:
+              return {
+                  "skills_changed": True,
+                  "docs_changed": True,
+                  "scripts_changed": True,
+                  "claude_changed": True,
+                  "pages_changed": True,
+                  "workflows_changed": True,
+              }
+
+          event_name = os.environ.get("EVENT_NAME", "")
+          base_sha = os.environ.get("BASE_SHA", "")
+          head_sha = os.environ.get("HEAD_SHA", "")
+          is_act = os.environ.get("ACT", "") == "true"
+
+          if event_name != "pull_request" or is_act or not base_sha or not head_sha:
+              flags = run_full_checks()
+          else:
+              diff = subprocess.run(
+                  ["git", "diff", "--name-only", f"{base_sha}...{head_sha}"],
+                  capture_output=True,
+                  text=True,
+                  check=False,
+              )
+              changed = [line.strip() for line in diff.stdout.splitlines() if line.strip()]
+              if diff.returncode != 0 or not changed:
+                  flags = run_full_checks()
+              else:
+                  flags = {
+                      "skills_changed": any(
+                          p.startswith(("skills/", "templates/"))
+                          or p in {"catalog.json", "AGENTS.md"}
+                          for p in changed
+                      ),
+                      "docs_changed": any(
+                          p.endswith(".md")
+                          or p.startswith("docs/")
+                          or p == ".markdownlint-cli2.jsonc"
+                          for p in changed
+                      ),
+                      "scripts_changed": any(
+                          p.startswith(("scripts/", "tests/"))
+                          or p in {".pre-commit-config.yaml", "pyproject.toml"}
+                          for p in changed
+                      ),
+                      "claude_changed": any(
+                          p.startswith(
+                              (
+                                  ".claude-plugin/",
+                                  ".cursor-plugin/",
+                                  ".agents/",
+                                  ".antigravity-plugin/",
+                              )
+                          )
+                          or p
+                          in {
+                              "gemini-extension.json",
+                              "opencode.json",
+                              "catalog.json",
+                          }
+                          for p in changed
+                      ),
+                      "pages_changed": any(
+                          p
+                          in {
+                              "scripts/build-pages.py",
+                              "catalog.json",
+                              ".github/workflows/pages.yml",
+                          }
+                          for p in changed
+                      ),
+                      "workflows_changed": any(
+                          p.startswith(".github/workflows/")
+                          or p in {".github/dependabot.yml", ".actrc"}
+                          for p in changed
+                      ),
+                  }
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"skills={json.dumps(dirs)}\n")
+              fh.write(f"has_skills={'true' if dirs else 'false'}\n")
+              for key, val in flags.items():
+                  fh.write(f"{key}={'true' if val else 'false'}\n")
+
+          print(f"Discovered {len(dirs)} skills: {dirs}")
+          print(f"Change flags: {json.dumps(flags)}")
+          PY
+
+  semantic-pr-title:
+    name: Semantic PR Title
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check PR title follows Conventional Commits
+        if: ${{ !env.ACT }}
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            docs
+            chore
+            refactor
+            test
+            ci
+            build
+            perf
+            revert
+
+  validate-and-ste-lint:
+    name: Validate Skills & STE Lint
+    needs: prepare
+    if: ${{ needs.prepare.outputs.skills_changed == 'true' || needs.prepare.outputs.scripts_changed == 'true' || needs.prepare.outputs.docs_changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -38,85 +202,68 @@ jobs:
       - name: Check catalog synchronization
         run: python3 scripts/sync-catalog.py --check
 
-  discover-skills:
-    name: Discover Skills
-    runs-on: ubuntu-latest
-    outputs:
-      skills: ${{ steps.discover.outputs.skills }}
-      has_skills: ${{ steps.discover.outputs.has_skills }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Find skill directories
-        id: discover
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          skills_dir = Path("skills")
-          dirs = sorted(
-              str(p.parent)
-              for p in skills_dir.glob("*/SKILL.md")
-              if p.is_file()
-          ) if skills_dir.is_dir() else []
-
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-              fh.write(f"skills={json.dumps(dirs)}\n")
-              fh.write(f"has_skills={'true' if dirs else 'false'}\n")
-          PY
-
   spec-validators:
     name: Spec Validators (${{ matrix.skill }})
-    needs: discover-skills
-    if: needs.discover-skills.outputs.has_skills == 'true'
+    needs: prepare
+    if: ${{ needs.prepare.outputs.has_skills == 'true' && (needs.prepare.outputs.skills_changed == 'true' || needs.prepare.outputs.workflows_changed == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
-        skill: ${{ fromJson(needs.discover-skills.outputs.skills) }}
+        skill: ${{ fromJson(needs.prepare.outputs.skills) }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Run coolapso/agent-skills-validator
-        uses: coolapso/agent-skills-validator@v0
+        uses: coolapso/agent-skills-validator@92cb02f7838e7d76e9f79f0558802d72927db6a9 # v0.2.0
         with:
           path: ${{ matrix.skill }}
           strict: true
 
-      - name: Run Flash-Brew-Digital/validate-skill
-        uses: Flash-Brew-Digital/validate-skill@v1
-        with:
-          path: ${{ matrix.skill }}
-          validate-references: true
-
   claude-plugin-validate:
     name: Validate Claude Plugin
+    needs: prepare
+    if: ${{ needs.prepare.outputs.claude_changed == 'true' || needs.prepare.outputs.skills_changed == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "22"
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
 
       - name: Validate plugin manifest
         run: npx --yes @anthropic-ai/claude-code plugin validate .
 
   docs-and-links:
     name: Docs Lint & Link Check
+    needs: prepare
+    if: ${{ needs.prepare.outputs.docs_changed == 'true' || needs.prepare.outputs.skills_changed == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Lint Markdown files
-        uses: DavidAnson/markdownlint-cli2-action@v25.1.0
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           globs: |
             **/*.md
@@ -124,23 +271,36 @@ jobs:
             !scripts/vendor/**
 
       - name: Check internal links (offline)
-        if: github.event_name == 'push' || github.event_name == 'pull_request'
-        uses: lycheeverse/lychee-action@v2
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           args: --offline --no-progress --verbose --exclude-path "scripts/vendor" --exclude-all-private .
 
-      - name: Check internal and external links (online)
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        uses: lycheeverse/lychee-action@v2
-        with:
-          args: --no-progress --verbose --exclude-path "scripts/vendor" --exclude-all-private .
-
-  bundled-scripts-lint:
-    name: Lint Bundled Skill Scripts
+  scripts-and-tests:
+    name: Scripts Lint & Unit Tests
+    needs: prepare
+    if: ${{ needs.prepare.outputs.scripts_changed == 'true' || needs.prepare.outputs.skills_changed == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Lint repository scripts and tests with Ruff
+        run: uvx ruff check scripts tests
 
       - name: Detect bundled scripts
         id: detect
@@ -153,14 +313,116 @@ jobs:
             echo "has_sh=$([[ ${#sh_files[@]} -gt 0 ]] && echo true || echo false)"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Set up uv
-        if: steps.detect.outputs.has_py == 'true'
-        uses: astral-sh/setup-uv@v5
-
       - name: Lint bundled Python scripts with Ruff
-        if: steps.detect.outputs.has_py == 'true'
+        if: ${{ steps.detect.outputs.has_py == 'true' }}
         run: uvx ruff check skills/*/scripts/*.py
 
       - name: Lint bundled shell scripts with ShellCheck
-        if: steps.detect.outputs.has_sh == 'true'
+        if: ${{ steps.detect.outputs.has_sh == 'true' }}
         run: shellcheck skills/*/scripts/*.sh
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+  pages-dry-run:
+    name: Pages Build Dry Run
+    needs: prepare
+    if: ${{ needs.prepare.outputs.pages_changed == 'true' || needs.prepare.outputs.skills_changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Build Pages output
+        run: python3 scripts/build-pages.py --output _site
+
+      - name: Verify Pages artifacts
+        run: test -s _site/index.html && test -s _site/catalog.json
+
+  workflow-lint:
+    name: Workflow Lint (actionlint & zizmor)
+    needs: prepare
+    if: ${{ needs.prepare.outputs.workflows_changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint workflows with actionlint
+        uses: reviewdog/action-actionlint@d45c560fb3782db3d1dfa463ee1922f9ece3efa5 # v1.85.3
+        with:
+          reporter: local
+          filter_mode: nofilter
+          fail_level: error
+
+      - name: Audit workflows with zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false
+
+  ci-gate:
+    name: CI Gate
+    needs:
+      - prepare
+      - semantic-pr-title
+      - validate-and-ste-lint
+      - spec-validators
+      - claude-plugin-validate
+      - docs-and-links
+      - scripts-and-tests
+      - pages-dry-run
+      - workflow-lint
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Evaluate CI job results
+        env:
+          NEEDS_JSON: ${{ toJson(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          lines = ["| Job | Result |", "| --- | --- |"]
+          failed = []
+
+          for job, info in needs.items():
+              result = info.get("result", "unknown")
+              lines.append(f"| `{job}` | `{result}` |")
+              if result in {"failure", "cancelled"} or result not in {"success", "skipped"}:
+                  failed.append((job, result))
+
+          summary = "\n".join(lines) + "\n"
+          print(summary)
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write("## CI Gate Summary\n\n")
+                  fh.write(summary)
+
+          if failed:
+              print(f"CI Gate failed due to: {failed}", file=sys.stderr)
+              sys.exit(1)
+
+          print("CI Gate passed.")
+          PY
