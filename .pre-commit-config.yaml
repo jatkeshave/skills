@@ -16,3 +16,8 @@ repos:
         entry: python3 scripts/vendor/ste-lint.py --selftest
         language: system
         pass_filenames: false
+      - id: scripts-unit-tests
+        name: Run scripts unit tests
+        entry: python3 -m unittest discover -s tests
+        language: system
+        pass_filenames: false
