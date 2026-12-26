@@ -15,7 +15,7 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from lib_frontmatter import (  # noqa: E402
+from lib_frontmatter import (
     CATALOG_END_MARKER,
     CATALOG_START_MARKER,
     MARKETPLACE_FILES,

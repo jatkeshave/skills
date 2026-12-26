@@ -21,9 +21,7 @@ DEFAULT_FALLBACK = "0.1.0"
 
 def normalize_fallback(raw: str) -> str:
     """Strip an optional leading 'v' and return a valid SemVer string or 0.1.0."""
-    candidate = raw.strip()
-    if candidate.startswith("v"):
-        candidate = candidate[1:]
+    candidate = raw.strip().removeprefix("v")
     if SEMVER_RE.match(candidate):
         return candidate
     return DEFAULT_FALLBACK

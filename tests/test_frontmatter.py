@@ -13,7 +13,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from lib_frontmatter import (  # noqa: E402
+from lib_frontmatter import (
     NAME_RE,
     SEMVER_RE,
     FrontmatterError,
@@ -56,9 +56,8 @@ class TestFrontmatterDelimitersAndLayout(unittest.TestCase):
 
     def test_missing_opening_delimiter_raises(self) -> None:
         for text in ("", "name: demo\n---\n", " --\nname: demo\n---\n"):
-            with self.subTest(text=text):
-                with self.assertRaises(FrontmatterError):
-                    parse_frontmatter(text)
+            with self.subTest(text=text), self.assertRaises(FrontmatterError):
+                parse_frontmatter(text)
 
     def test_missing_closing_delimiter_raises(self) -> None:
         with self.assertRaises(FrontmatterError):
@@ -127,15 +126,13 @@ class TestQuotedScalarsAndEscapes(unittest.TestCase):
 
     def test_unterminated_double_quoted_string_raises(self) -> None:
         for raw in ('"', '"abc', '"abc\\"'):
-            with self.subTest(raw=raw):
-                with self.assertRaises(FrontmatterError):
-                    parse_frontmatter(f"---\nkey: {raw}\n---\n")
+            with self.subTest(raw=raw), self.assertRaises(FrontmatterError):
+                parse_frontmatter(f"---\nkey: {raw}\n---\n")
 
     def test_unterminated_single_quoted_string_raises(self) -> None:
         for raw in ("'", "'abc"):
-            with self.subTest(raw=raw):
-                with self.assertRaises(FrontmatterError):
-                    parse_frontmatter(f"---\nkey: {raw}\n---\n")
+            with self.subTest(raw=raw), self.assertRaises(FrontmatterError):
+                parse_frontmatter(f"---\nkey: {raw}\n---\n")
 
     def test_trailing_backslash_and_unsupported_escape_raise(self) -> None:
         with self.assertRaises(FrontmatterError):
@@ -307,9 +304,8 @@ class TestNestedMapsAndCollections(unittest.TestCase):
 
     def test_flow_collections_are_rejected_unless_quoted(self) -> None:
         for raw in ("[a, b]", "{a: 1}", "[]", "{}"):
-            with self.subTest(raw=raw):
-                with self.assertRaises(FrontmatterError):
-                    parse_frontmatter(f"---\nitems: {raw}\n---\n")
+            with self.subTest(raw=raw), self.assertRaises(FrontmatterError):
+                parse_frontmatter(f"---\nitems: {raw}\n---\n")
 
         data, _, _ = parse_frontmatter('---\narr: "[a, b]"\nobj: "{a: 1}"\n---\n')
         self.assertEqual(data["arr"], "[a, b]")
