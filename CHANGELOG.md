@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/jatkeshave/skills/compare/v0.4.0...v0.5.0) (2026-12-26)
+
+
+### Features
+
+* add code-quality, codebase-architecture, and modern-cpp-design skills ([4295520](https://github.com/jatkeshave/skills/commit/4295520cb3b136e29516572ffa784b8b8b4b7b24))
+
+
+### Bug Fixes
+
+* **scripts:** satisfy Ruff lint rules in hotspot script and example tests ([be6e39c](https://github.com/jatkeshave/skills/commit/be6e39c3900d0a7080def6c5ea42eb48f67f7aed))
+
 ## [0.4.0](https://github.com/jatkeshave/skills/compare/v0.3.0...v0.4.0) (2026-12-26)
 
 
