@@ -1,9 +1,9 @@
 ---
 name: modern-cpp-design
-description: "Use when writing, reviewing, or modernizing C++17, C++20, or C++23 code involving ownership, special members, templates, polymorphism, header coupling, or raw pointers."
+description: "Use when writing, reviewing, or modernizing C++17, C++20, or C++23 code with ownership, special members, templates, polymorphism, header coupling, or raw pointers. Also use when choosing a C++ design pattern or idiom such as Visitor, Observer, Builder, CRTP, or Type Erasure."
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   author: "Keshav Jat"
   category: "cpp"
   tags: "cpp,modern-cpp,raii,design-patterns,crtp,pimpl,clang-tidy"
@@ -37,8 +37,9 @@ Check the project's C++ standard flag, then match every observable code shape be
 | --- | --- | --- |
 | Raw `new`/`delete`, `malloc`/`free`, POSIX `int fd`, `FILE*`, sockets, mutexes, or manual special members | `Rule of Zero`, `Rule of Five`, and 7-slot `Rule of Seven` audit in [lifecycles-and-raii.md](./references/lifecycles-and-raii.md) | `static_assert` trait checks and `clang-tidy` gates in [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) |
 | Raw `const char*`, `(const T*, size_t)` buffers, dangling views, or magic negative `int` error codes | Non-owning view lifetimes (`std::string_view`, `std::span`) and null guards in [lifecycles-and-raii.md](./references/lifecycles-and-raii.md) | `C++17`/`C++20` `[[nodiscard]]` result types, `C++23` `std::expected`, and `[[deprecated]]` caller bridges in [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) |
-| `std::shared_ptr<IBase>` + `virtual` Visitor, Strategy, State, or template policy hooks | 4-tier dispatch matrix (`std::variant`, `concepts`/`CRTP`, `Type Erasure`, `NVI`) in [polymorphism-and-idioms.md](./references/polymorphism-and-idioms.md) | Modernized `GoF` catalog (`C++17` fallbacks and `C++23` deducing `this`) in [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) |
+| `std::shared_ptr<IBase>` + `virtual` Visitor, Strategy, State, or template policy hooks | 4-tier dispatch matrix, `C++17` `CRTP` fallback, and `C++23` deducing `this` in [polymorphism-and-idioms.md](./references/polymorphism-and-idioms.md) | Modernized `GoF` catalog in [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) |
 | Heavy third-party headers exposed in private class fields across many `.cpp` translation units | `PIMPL` (`std::unique_ptr<Impl>`) out-of-line destructor and move rules in [polymorphism-and-idioms.md](./references/polymorphism-and-idioms.md) | Multi-TU incomplete-type compile check in [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) |
+| New feature or design choice for cold-path runtime sinks, hot-loop data, shared-library plugins, or legacy process-wide state | Problem-to-idiom table in [idiom-selection.md](./references/idiom-selection.md) | Toolchain verification gates in [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) |
 
 ## Stage 2: Ownership, Lifecycles, and Safe C-API Modernization
 
@@ -57,6 +58,8 @@ Read [polymorphism-and-idioms.md](./references/polymorphism-and-idioms.md) and p
 2. **Tier 2 — Compile-time known policy (`concepts` / `CRTP` / `if constexpr`):** Eliminates `vtable` indirection and enables full inlining. Document `C++17` `CRTP`/`enable_if` fallbacks and `C++23` deducing `this` simplifications when relevant.
 3. **Tier 3 — Open set with value semantics (`Type Erasure`):** Use `std::function`, `std::move_only_function` (`C++23`), or a small-buffer concept/model wrapper.
 4. **Tier 4 — Open plugin boundary (`virtual` + `NVI`):** Keep public methods non-virtual and `virtual` hooks private. Own instances via `std::unique_ptr` with `virtual ~Base() = default`.
+
+Read [idiom-selection.md](./references/idiom-selection.md) when the task states a problem instead of a code shape. For a few objects on a cold path, use a plain `virtual` interface or `std::function`. Do not climb the tiers.
 
 ### Example: Heap `shared_ptr` GoF Ceremony vs `C++20` Value `variant` + `concept`
 
@@ -130,6 +133,6 @@ Report these five items in your final response:
 
 1. **Detected Standard and Code Shapes:** Active C++ standard (`C++17`, `C++20` default, or `C++23`), matched Stage 1 shapes, and fallback/compatibility choices.
 2. **Lifecycle Audit:** `Rule of Zero` `static_assert` traits on domain types, plus the 7-slot `Rule of Seven` table for `RAII`/`PIMPL`.
-3. **Polymorphism and API Boundary Design:** Dispatch tier chosen, private header includes deleted, and `nullptr`/view lifetime or `[[deprecated]]` caller safeguards.
+3. **Polymorphism and API Boundary Design:** Dispatch tier chosen, private header includes deleted, and `nullptr`/view lifetime or `[[deprecated]]` caller safeguards. State the `idiom-selection.md` row used, if any.
 4. **Compiler, Test, Sanitizer, and `clang-tidy` Output:** Exact multi-TU `-Werror` compile, `unit-test-design`, ASan/UBSan (or `-D_GLIBCXX_ASSERTIONS`), and `clang-tidy` outputs.
 5. **Tool Blockers:** Exact probe commands and errors for missing tools (such as `libasan.so`, or `None` if all ran).
