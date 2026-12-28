@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/jatkeshave/skills/compare/v0.6.0...v0.7.0) (2026-12-28)
+
+
+### Features
+
+* **atlassian-adf:** add shared Jira ADF v1 skill ([#7](https://github.com/jatkeshave/skills/issues/7)) ([42aa9f8](https://github.com/jatkeshave/skills/commit/42aa9f8edf732b3c4b94b74b4f344904b9eb2345))
+
 ## [0.6.0](https://github.com/jatkeshave/skills/compare/v0.5.0...v0.6.0) (2026-12-28)
 
 
