@@ -1,0 +1,93 @@
+name: Sync ADF Schema
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: sync-adf-schema
+  cancel-in-progress: false
+
+jobs:
+  sync-adf-schema:
+    name: Sync @atlaskit/adf-schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Sync @atlaskit/adf-schema assets
+        run: python3 scripts/sync-adf-schema.py
+
+      - name: Refresh repository catalog
+        run: python3 scripts/sync-catalog.py
+
+      - name: Validate skills and STE-100 rules
+        run: python3 scripts/validate-skills.py --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Run unit test suite
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Detect modified schema assets
+        id: changes
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          status = subprocess.run(
+              ["git", "status", "--porcelain"],
+              capture_output=True,
+              text=True,
+              check=True,
+          )
+          changed = bool(status.stdout.strip())
+          manifest = json.loads(
+              Path("skills/atlassian-adf/assets/manifest.json").read_text(encoding="utf-8")
+          )
+          version = str(manifest.get("version", "")).strip()
+          if not re.match(r"^\d+\.\d+\.\d+([+-][0-9A-Za-z.-]+)?$", version):
+              raise SystemExit(f"Invalid manifest SemVer: {version!r}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"changed={'true' if changed else 'false'}\n")
+              fh.write(f"version={version}\n")
+          PY
+
+      - name: Open schema update pull request
+        if: ${{ steps.changes.outputs.changed == 'true' && !env.ACT }}
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ secrets.ADF_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          branch: chore/sync-adf-schema
+          delete-branch: true
+          commit-message: "chore(atlassian-adf): sync @atlaskit/adf-schema to ${{ steps.changes.outputs.version }}"
+          title: "chore(atlassian-adf): sync @atlaskit/adf-schema to ${{ steps.changes.outputs.version }}"
+          body: |
+            Automated weekly sync of `@atlaskit/adf-schema` (`full.json` and `stage-0.json`) for `skills/atlassian-adf`.
+
+            - Verified npm tarball SRI integrity and SHA-256 schema digests.
+            - Passed `validate-skills.py`, `sync-catalog.py`, and full unit tests.

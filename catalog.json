@@ -6,18 +6,19 @@
   "skills": [
     {
       "name": "atlassian-adf",
-      "description": "Use when writing, editing, validating, or exporting Atlassian Document Format v1 JSON for Jira Cloud REST v3. Also use to fix 400 INVALID_INPUT errors on description, comment, or worklog fields.",
+      "description": "Use when writing, editing, validating, or exporting Atlassian Document Format v1 JSON for Jira Cloud REST v3 or Confluence Cloud REST v2 and v1. Also use when handling Confluence atlas_doc_format payloads, Forge or Connect macro extensions, or 400 INVALID_INPUT and Bad Request errors.",
       "license": "MIT",
       "compatibility": "Requires Node.js >=22.0.0",
       "metadata": {
-        "version": "0.1.0",
+        "version": "0.2.0",
         "author": "Keshav Jat",
         "category": "atlassian",
-        "tags": "atlassian,adf,jira,json-schema",
+        "tags": "atlassian,adf,jira,confluence,macros,json-schema",
         "adf_format_version": "1",
-        "adf_schema_stage": "full",
-        "atlaskit_adf_schema_version": "57.7.85",
-        "schema_sha256": "ebec568f163a5ff05261b115b24b11d24767d8276e0965dae5f782619f1cf6a7"
+        "adf_schema_stage": "full,stage-0",
+        "atlaskit_adf_schema_version": "57.10.0",
+        "full_schema_sha256": "ebec568f163a5ff05261b115b24b11d24767d8276e0965dae5f782619f1cf6a7",
+        "stage0_schema_sha256": "c7e3fea6bb6c05196b81eb34a015a01f30fbd89942f65190fcbc6fbf45588344"
       },
       "path": "skills/atlassian-adf"
     },
