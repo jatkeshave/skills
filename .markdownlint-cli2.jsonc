@@ -9,6 +9,7 @@
   },
   "ignores": [
     "CHANGELOG.md",
-    "scripts/vendor/**"
+    "scripts/vendor/**",
+    ".worktrees/**"
   ]
 }

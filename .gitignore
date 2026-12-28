@@ -7,3 +7,5 @@ results.sarif
 Thumbs.db
 *.tmp
 .pytest_cache/
+.worktrees/
+.superpowers/
