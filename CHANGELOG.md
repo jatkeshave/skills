@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/jatkeshave/skills/compare/v0.7.0...v0.8.0) (2026-12-28)
+
+
+### Features
+
+* **atlassian-adf:** add Confluence stage-0, macros, wrap/unwrap, and schema sync ([#9](https://github.com/jatkeshave/skills/issues/9)) ([19b4baa](https://github.com/jatkeshave/skills/commit/19b4baa1d0a79ef713848e248eead1cde16626be))
+
 ## [0.7.0](https://github.com/jatkeshave/skills/compare/v0.6.0...v0.7.0) (2026-12-28)
 
 
