@@ -5,6 +5,23 @@
   "repo": "skills",
   "skills": [
     {
+      "name": "atlassian-adf",
+      "description": "Use when writing, editing, validating, or exporting Atlassian Document Format v1 JSON for Jira Cloud REST v3. Also use to fix 400 INVALID_INPUT errors on description, comment, or worklog fields.",
+      "license": "MIT",
+      "compatibility": "Requires Node.js >=22.0.0",
+      "metadata": {
+        "version": "0.1.0",
+        "author": "Keshav Jat",
+        "category": "atlassian",
+        "tags": "atlassian,adf,jira,json-schema",
+        "adf_format_version": "1",
+        "adf_schema_stage": "full",
+        "atlaskit_adf_schema_version": "57.7.85",
+        "schema_sha256": "ebec568f163a5ff05261b115b24b11d24767d8276e0965dae5f782619f1cf6a7"
+      },
+      "path": "skills/atlassian-adf"
+    },
+    {
       "name": "code-quality",
       "description": "Use when writing, reviewing, or refactoring functions and classes, or when code has code smells, high complexity, primitive obsession, duplicate branches, or pass-through wrappers.",
       "license": "MIT",

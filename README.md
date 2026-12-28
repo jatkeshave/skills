@@ -62,6 +62,7 @@ npx playbooks add skill jatkeshave/skills
 
 | Skill | Description | Category | Version |
 | --- | --- | --- | --- |
+| [`atlassian-adf`](skills/atlassian-adf/SKILL.md) | Use when writing, editing, validating, or exporting Atlassian Document Format v1 JSON for Jira Cloud REST v3. Also use to fix 400 INVALID_INPUT errors on description, comment, or worklog fields. | `atlassian` | `0.1.0` |
 | [`code-quality`](skills/code-quality/SKILL.md) | Use when writing, reviewing, or refactoring functions and classes, or when code has code smells, high complexity, primitive obsession, duplicate branches, or pass-through wrappers. | `code-quality` | `0.1.0` |
 | [`codebase-architecture`](skills/codebase-architecture/SKILL.md) | Use when auditing module boundaries, designing new subsystems, or when changes hit shallow wrappers, leaky seams, circular dependencies, or repeated cross-module edits. | `architecture` | `0.1.0` |
 | [`modern-cpp-design`](skills/modern-cpp-design/SKILL.md) | Use when writing, reviewing, or modernizing C++17, C++20, or C++23 code with ownership, special members, templates, polymorphism, header coupling, or raw pointers. Also use when choosing a C++ design pattern or idiom such as Visitor, Observer, Builder, CRTP, or Type Erasure. | `cpp` | `0.2.0` |

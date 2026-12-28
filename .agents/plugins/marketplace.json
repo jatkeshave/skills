@@ -17,6 +17,7 @@
       },
       "category": "Developer Tools",
       "skills": [
+        "./skills/atlassian-adf",
         "./skills/code-quality",
         "./skills/codebase-architecture",
         "./skills/modern-cpp-design",
