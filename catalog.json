@@ -32,11 +32,11 @@
     },
     {
       "name": "modern-cpp-design",
-      "description": "Use when writing, reviewing, or modernizing C++17, C++20, or C++23 code involving ownership, special members, templates, polymorphism, header coupling, or raw pointers.",
+      "description": "Use when writing, reviewing, or modernizing C++17, C++20, or C++23 code with ownership, special members, templates, polymorphism, header coupling, or raw pointers. Also use when choosing a C++ design pattern or idiom such as Visitor, Observer, Builder, CRTP, or Type Erasure.",
       "license": "MIT",
       "compatibility": "",
       "metadata": {
-        "version": "0.1.0",
+        "version": "0.2.0",
         "author": "Keshav Jat",
         "category": "cpp",
         "tags": "cpp,modern-cpp,raii,design-patterns,crtp,pimpl,clang-tidy"
