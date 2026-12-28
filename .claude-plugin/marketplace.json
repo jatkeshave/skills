@@ -6,13 +6,13 @@
   },
   "metadata": {
     "description": "Reusable Agent Skills for AI coding assistants.",
-    "version": "0.5.0"
+    "version": "0.6.0"
   },
   "plugins": [
     {
       "name": "jatkeshave-skills",
       "description": "Reusable Agent Skills for AI coding assistants.",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "source": "./",
       "skills": [
         "./skills/code-quality",
