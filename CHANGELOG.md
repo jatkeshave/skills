@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/jatkeshave/skills/compare/v0.5.0...v0.6.0) (2026-12-28)
+
+
+### Features
+
+* **modern-cpp-design:** add problem-to-idiom selection guide ([#5](https://github.com/jatkeshave/skills/issues/5)) ([1a21762](https://github.com/jatkeshave/skills/commit/1a21762888c99a24af2807d0f9f030da442c6931))
+
 ## [0.5.0](https://github.com/jatkeshave/skills/compare/v0.4.0...v0.5.0) (2026-12-26)
 
 
