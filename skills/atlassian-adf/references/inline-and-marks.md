@@ -23,7 +23,7 @@ Inline nodes live inside `paragraph`, `heading`, `taskItem`, `decisionItem`, and
 | `inlineCard`  | `type`, `attrs`                     | Needs `attrs.url` or `attrs.data` for a Jira Smart Link.                                                 |
 | `placeholder` | `type`, `attrs.text`                | Template prompt string shown inside an empty editor slot.                                                |
 
-Schema note: the full schema also lists `mediaInline` (`id`, `collection`) and `inlineExtension` (`extensionKey`, `extensionType`).
+Schema note: `full.json` and `stage-0.json` also list `mediaInline` (`id`, `collection`) and `inlineExtension` (`extensionType`, `extensionKey`, optional plain-object `parameters`, and no `layout`; see [confluence-and-macros.md](./confluence-and-macros.md)).
 
 ## Marks (12)
 
@@ -60,12 +60,12 @@ Follow these mark rules to avoid `400 INVALID_INPUT` errors.
 
 ## Jira vs Confluence and Stage-0 Caveats
 
-Jira Cloud REST v3 enforces stricter rules than the full `@atlaskit/adf-schema` file used across Confluence.
+Jira Cloud REST v3 (`--target jira`, `assets/adf-v1-full.min.json`) enforces stricter rules than Confluence Cloud (`--target confluence`, `assets/adf-v1-stage-0.min.json`).
 
-- Never send `layoutSection`, `bodiedExtension`, `multiBodiedExtension`, `syncBlock`, or `bodiedSyncBlock` to standard Jira issue fields.
-- Never use hex values in `status.attrs.color` for Jira fields. Use `neutral`, `purple`, `blue`, `red`, `yellow`, or `green`.
+- Never send `layoutSection`, `bodiedExtension`, `multiBodiedExtension`, `extensionFrame`, `syncBlock`, or `bodiedSyncBlock` to standard Jira issue fields. Validate Confluence payloads with `--target confluence` (see [confluence-and-macros.md](./confluence-and-macros.md)).
+- Never use hex values in `status.attrs.color`. Use `neutral`, `purple`, `blue`, `red`, `yellow`, or `green`.
 - Avoid `annotation`, `breakout`, `border`, `dataConsumer`, `fragment`, and `fontSize` in Jira issue descriptions unless a Jira app owns them.
-- Never pass `marks` on `codeBlock` when targeting Jira Cloud REST v3.
+- Never pass `marks` on `codeBlock` or on `text` nodes inside `codeBlock`.
 
 ## Valid Inline and Marks Document
 

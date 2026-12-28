@@ -8,13 +8,13 @@ Keep this file outside `skills/` so it is never bundled into ClawHub or Tessl pu
 
 | ID | Area | Target Version | Status |
 | --- | --- | --- | --- |
-| TD-1 | Unbundle `adf-cli.mjs` into zero-build pure ESM and move schemas to `assets/` | `v0.8.0` | Open |
-| TD-2 | Generalize CLI with `--target <jira\|confluence>` and `stage-0.json` | `v0.8.0` | Open |
-| TD-3 | Confluence plugin/macro extension envelope validation and export | `v0.8.0` | Open |
-| TD-4 | Confluence v2/v1 JSON-stringified `atlas_doc_format` `unwrap`/`wrap` helpers | `v0.8.0` | Open |
-| TD-5 | Confluence reference doc, `SKILL.md` expansion, and Skill TDD suite | `v0.8.0` | Open |
-| TD-6 | Weekly `@atlaskit/adf-schema` sync in stdlib Python and GitHub Actions | `v0.8.0` | Open |
-| TD-7 | Expanded unit test coverage for sync, Confluence, macros, and `unwrap`/`wrap` | `v0.8.0` | Open |
+| TD-1 | Unbundle `adf-cli.mjs` into zero-build pure ESM and move schemas to `assets/` | `v0.8.0` | Resolved |
+| TD-2 | Generalize CLI with `--target <jira\|confluence>` and `stage-0.json` | `v0.8.0` | Resolved |
+| TD-3 | Confluence plugin/macro extension envelope validation and export | `v0.8.0` | Resolved |
+| TD-4 | Confluence v2/v1 JSON-stringified `atlas_doc_format` `unwrap`/`wrap` helpers | `v0.8.0` | Resolved |
+| TD-5 | Confluence reference doc, `SKILL.md` expansion, and Skill TDD suite | `v0.8.0` | Resolved |
+| TD-6 | Weekly `@atlaskit/adf-schema` sync in stdlib Python and GitHub Actions | `v0.8.0` | Resolved |
+| TD-7 | Expanded unit test coverage for sync, Confluence, macros, and `unwrap`/`wrap` | `v0.8.0` | Resolved |
 
 ## TD-1: Unbundle `adf-cli.mjs` into Zero-Build Pure ESM + Move Schemas to `assets/`
 

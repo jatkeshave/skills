@@ -55,14 +55,14 @@ Schema note: `taskList` also supports `blockTaskItem` (`attrs.localId`, `attrs.s
 
 ## Confluence and Stage-0 Blocks
 
-The full JSON schema includes Confluence and stage-0 nodes that Jira Cloud REST v3 may reject.
+`node ./scripts/adf-cli.mjs validate` defaults to `--target jira` (`assets/adf-v1-full.min.json`) and warns on Confluence or stage-0 nodes that Jira Cloud REST v3 may reject. Pass `--target confluence` (`assets/adf-v1-stage-0.min.json`) when targeting Confluence pages, blog posts, or comments:
 
-- `layoutSection` (`layoutColumn` children with `attrs.width` from `0` to `100`): Confluence multi-column layout.
-- `extension` and `bodiedExtension`: Atlassian Connect or Forge macro blocks.
-- `multiBodiedExtension`: multi-tab macro block outside Jira standard fields.
-- `syncBlock` and `bodiedSyncBlock`: synchronized content blocks carrying `resourceId` and `localId`.
+- `layoutSection` (`layoutColumn` children with `attrs.width` from `0` to `100`): supports **1 to 5** columns under `--target confluence` (`stage-0.json`), versus 2–3 columns with `adf:confluence-stage0-node` warning under `--target jira`.
+- `extension` and `bodiedExtension`: Atlassian Connect or Forge macro blocks (`bodiedExtension` requires non-empty `content`).
+- `multiBodiedExtension` and `extensionFrame`: multi-tab Forge/Connect macro block (`stage-0.json` only; requires `extensionFrame` child wrappers).
+- `syncBlock` and `bodiedSyncBlock`: synchronized content blocks carrying `attrs.resourceId` and `attrs.localId`.
 
-Use standard Jira blocks (`paragraph`, `panel`, `table`, `expand`) for Jira issue descriptions and comments.
+See [confluence-and-macros.md](./confluence-and-macros.md) for stringified `atlas_doc_format` envelopes and macro rules. Use standard Jira blocks (`paragraph`, `panel`, `table`, `expand`) for Jira issue descriptions and comments.
 
 ## Valid Multi-Block Document
 

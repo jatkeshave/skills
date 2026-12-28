@@ -1,0 +1,21 @@
+{
+  "package": "@atlaskit/adf-schema",
+  "version": "57.10.0",
+  "tarballUrl": "https://registry.npmjs.org/@atlaskit/adf-schema/-/adf-schema-57.10.0.tgz",
+  "integrity": "sha512-NP3CYi6YLL6Yxg4Joca/LHmVEEUvdN0S4dDcABX0YnlACjw7xtZ2UlA83itwDPjlADlQCzq3LFKl39EXNj/krg==",
+  "updatedAt": "2026-12-28T21:40:03Z",
+  "schemas": {
+    "full": {
+      "file": "adf-v1-full.min.json",
+      "source": "package/json-schema/v1/full.json",
+      "bytes": 36814,
+      "sha256": "ebec568f163a5ff05261b115b24b11d24767d8276e0965dae5f782619f1cf6a7"
+    },
+    "stage0": {
+      "file": "adf-v1-stage-0.min.json",
+      "source": "package/json-schema/v1/stage-0.json",
+      "bytes": 52750,
+      "sha256": "c7e3fea6bb6c05196b81eb34a015a01f30fbd89942f65190fcbc6fbf45588344"
+    }
+  }
+}

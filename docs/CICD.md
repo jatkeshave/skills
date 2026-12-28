@@ -1,6 +1,6 @@
 # CI/CD Architecture and Operations
 
-This repository runs six GitHub Actions workflows and one Dependabot configuration. All pull request checks in `ci.yml` stay read-only so fork pull requests run safely without write tokens or secrets.
+This repository runs seven GitHub Actions workflows and one Dependabot configuration. All pull request checks in `ci.yml` stay read-only so fork pull requests run safely without write tokens or secrets.
 
 ## Architecture Overview
 
@@ -13,6 +13,8 @@ flowchart TD
 
     SCHED["Monday 06:00 UTC or Manual"] --> SChecks["scheduled-checks.yml"]
     SCHED --> SEC
+    SCHED_ADF["Monday 07:00 UTC or Manual"] --> SADF["sync-adf-schema.yml"]
+    SADF -->|"Changed schemas"| PR
     DEP["dependabot.yml (Weekly Monday)"] --> PR
 
     subgraph CI_JOBS["ci.yml Jobs"]
@@ -71,13 +73,14 @@ flowchart TD
 
 ## Workflow Inventory
 
-All six workflows set top-level `permissions: {}` and grant only the scopes each job needs.
+All seven workflows set top-level `permissions: {}` and grant only the scopes each job needs.
 
 | File | Triggers | Jobs | Permissions (per job) | Concurrency | Timeout |
 | --- | --- | --- | --- | --- | --- |
 | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | `push` (`main`), `pull_request`, `workflow_dispatch` | `prepare`, `semantic-pr-title`, `validate-and-ste-lint`, `spec-validators`, `claude-plugin-validate`, `docs-and-links`, `scripts-and-tests`, `pages-dry-run`, `workflow-lint`, `ci-gate` | `semantic-pr-title`: `pull-requests: read`; `ci-gate`: `{}`; all other jobs: `contents: read` | `ci-${{ github.workflow }}-${{ github.ref }}` (`cancel-in-progress` on PRs) | 5 min (`prepare`, `semantic-pr-title`, `ci-gate`), 10 min (others) |
 | [`.github/workflows/security.yml`](../.github/workflows/security.yml) | `push` (`main`), `pull_request`, `schedule` (`0 6 * * 1`), `workflow_dispatch` | `gitleaks`, `skill-scanner` | `gitleaks`: `contents: read`; `skill-scanner`: `contents: read`, `security-events: write` | `security-${{ github.ref }}` (`cancel-in-progress` on PRs) | 10 min (`gitleaks`), 15 min (`skill-scanner`) |
 | [`.github/workflows/scheduled-checks.yml`](../.github/workflows/scheduled-checks.yml) | `schedule` (`0 6 * * 1`), `workflow_dispatch` | `online-link-check`, `full-skill-validation` | Both jobs: `contents: read` | `scheduled-checks` (`cancel-in-progress: false`) | 15 min (`online-link-check`), 10 min (`full-skill-validation`) |
+| [`.github/workflows/sync-adf-schema.yml`](../.github/workflows/sync-adf-schema.yml) | `schedule` (`0 7 * * 1`), `workflow_dispatch` | `sync-adf-schema` | `contents: write`, `pull-requests: write` | `sync-adf-schema` (`cancel-in-progress: false`) | 10 min |
 | [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) | `push` (`main`, paths: `skills/**`, `catalog.json`, `scripts/build-pages.py`, `.github/workflows/pages.yml`), `workflow_dispatch` | `build`, `deploy` | `build`: `contents: read`; `deploy`: `pages: write`, `id-token: write` | `pages` (`cancel-in-progress: false`) | 10 min (`build`, `deploy`) |
 | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | `push` (`main`), `workflow_dispatch` | `release-please`, `publish-registries` (reusable call) | `release-please`: `contents: write`, `pull-requests: write`; `publish-registries`: `contents: read` | `release-please` (`cancel-in-progress: false`) | 10 min (`release-please`); called jobs use 15 min |
 | [`.github/workflows/publish-registries.yml`](../.github/workflows/publish-registries.yml) | `workflow_call`, `release` (`published`), `workflow_dispatch` | `publish-clawhub`, `publish-tessl` | Both jobs: `contents: read` | `publish-registries` (`cancel-in-progress: false`) | 15 min (`publish-clawhub`, `publish-tessl`) |
@@ -110,6 +113,11 @@ All six workflows set top-level `permissions: {}` and grant only the scopes each
 - **`online-link-check`**: Runs `lycheeverse/lychee-action` without `--offline` to verify external URLs. Isolating live network checks here prevents external timeouts or rate limits from turning the main `CI` badge red.
 - **`full-skill-validation`**: Runs `ste-lint.py --selftest`, `validate-skills.py --summary-file "$GITHUB_STEP_SUMMARY"`, `sync-catalog.py --check`, and `python3 -m unittest discover -s tests -v` unconditionally on `main`.
 
+### `sync-adf-schema.yml`
+
+- Runs every Monday at `07:00 UTC` and on manual `workflow_dispatch`.
+- **`sync-adf-schema`**: Runs `python3 scripts/sync-adf-schema.py` to fetch `@atlaskit/adf-schema/latest` from npm, verify SRI integrity, extract and minify `full.json` and `stage-0.json` in memory, refresh `skills/atlassian-adf/assets/` and `SKILL.md` frontmatter, run `sync-catalog.py`, `validate-skills.py`, and the full `unittest` suite, and open a pull request on `chore/sync-adf-schema` via `peter-evans/create-pull-request` when files change.
+
 ### `pages.yml`
 
 - **`build`**: Runs with `contents: read`. Generates `_site/` with `python3 scripts/build-pages.py --output _site`. Skips `actions/configure-pages` and `actions/upload-pages-artifact` when `env.ACT` is set.
@@ -128,7 +136,7 @@ Manual `workflow_dispatch` runs and releases published by a user PAT still trigg
 
 ## Security and Supply-Chain Model
 
-- **Least-privilege permissions**: Every workflow declares top-level `permissions: {}`. Write scopes appear only on the three jobs that require them: `security.yml` `skill-scanner` (`security-events: write`), `pages.yml` `deploy` (`pages: write`, `id-token: write`), and `release.yml` `release-please` (`contents: write`, `pull-requests: write`).
+- **Least-privilege permissions**: Every workflow declares top-level `permissions: {}`. Write scopes appear only on the four jobs that require them: `security.yml` `skill-scanner` (`security-events: write`), `pages.yml` `deploy` (`pages: write`, `id-token: write`), `release.yml` `release-please` (`contents: write`, `pull-requests: write`), and `sync-adf-schema.yml` `sync-adf-schema` (`contents: write`, `pull-requests: write`).
 - **40-character SHA pinning**: Every third-party action references a full 40-character commit SHA with a trailing `# vX.Y.Z` comment instead of a mutable tag. [`.github/dependabot.yml`](../.github/dependabot.yml) groups SHA updates into one weekly Monday pull request.
 - **Credential hygiene**: Every `actions/checkout` step sets `persist-credentials: false` so git tokens do not remain on disk after checkout.
 - **Injection prevention**: Workflows never interpolate `${{ ... }}` directly inside `run:` blocks. All expressions pass through `env:` variables before shell or Python scripts read them.
@@ -145,6 +153,7 @@ Manual `workflow_dispatch` runs and releases published by a user PAT still trigg
 | `TESSL_TOKEN` | Secret | `release.yml`, `publish-registries.yml` | No | Authenticates `tesslio/setup-tessl`. When empty, `publish-tessl` logs a notice and skips. |
 | `ENABLE_TESSL` | Variable | `publish-registries.yml` | No | Set to `true` to run Tessl publishing on releases. Leave unset or `false` to skip. |
 | `TESSL_WORKSPACE` | Variable | `publish-registries.yml` | No | Optional Tessl workspace name passed via `--workspace` during `tessl skill publish`. |
+| `ADF_SYNC_TOKEN` | Secret | `sync-adf-schema.yml` | No | Optional PAT or GitHub App token for `create-pull-request` so schema-sync PRs auto-trigger `pull_request` checks. Falls back to `GITHUB_TOKEN`. |
 
 > **Optional GitHub Repository Setting**: Release Please pull requests authored by `github-actions[bot]` work without extra configuration by default. If you later enable Branch Protection on `main` that requires PR checks to pass before merging, adjust **Settings → Actions → General → Workflow permissions** (or approve runs manually on bot PRs) so Release Please PRs trigger required checks.
 
