@@ -10,6 +10,21 @@ Never write custom destructors, copy constructors, move constructors, or assignm
 - **Making `Rule of Zero` Explicit in Headers:** When a team guide asks for explicit lifecycle visibility, add **compile-time `static_assert` trait declarations** beneath the `Rule of Zero` class. Never hand-write redundant special members:
 
 ```cpp
+#include <memory>
+#include <string>
+#include <type_traits>
+#include <utility>
+
+class TelemetrySession {
+public:
+    explicit TelemetrySession(std::string id) noexcept
+        : id_(std::move(id)) {}
+
+private:
+    std::string id_;
+    std::unique_ptr<int> handle_{};
+};
+
 static_assert(!std::is_default_constructible_v<TelemetrySession>);
 static_assert(!std::is_copy_constructible_v<TelemetrySession>);
 static_assert(!std::is_copy_assignable_v<TelemetrySession>);

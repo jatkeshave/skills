@@ -40,6 +40,10 @@ When `CMakeLists.txt` pins `CMAKE_CXX_STANDARD 17` (no `<concepts>` or `<span>`)
 - Constrain policies via **Curiously Recurring Template Pattern (`CRTP`)** with a private constructor + `friend Derived` (preventing accidental wrong-base inheritance bug `class B : public Base<A>`!):
 
 ```cpp
+// std: c++17
+#include <cstddef>
+#include <cstdint>
+
 template <typename Derived>
 class ChecksumBase {
 public:
@@ -96,6 +100,7 @@ Use `PIMPL` when private data members pull heavy third-party or OS headers (`<op
   2. In `tls_client.cpp`: Define `struct TlsClient::Impl { ... };` completely **first**, then define:
 
      ```cpp
+     // snippet-only: out-of-line PIMPL special members in .cpp
      TlsClient::~TlsClient() noexcept = default;
      TlsClient::TlsClient(TlsClient&&) noexcept = default;
      TlsClient& TlsClient::operator=(TlsClient&&) noexcept = default;

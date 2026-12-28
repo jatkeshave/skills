@@ -25,6 +25,8 @@ Never introduce `<expected>` into a `C++17` or `C++20` header! Match the error m
 1. **`C++20` Default (Portable Zero-Dependency `[[nodiscard]]` Result or `enum class`):**
 
    ```cpp
+   #include <cstdint>
+
    enum class TlsError : std::uint8_t {
        Ok = 0,
        EmptyHost,
@@ -55,13 +57,28 @@ When modernizing a header included by hundreds of existing `.cpp` files (for exa
 2. **Preserve or offer `[[deprecated]]` C-style bridges until you migrate all callers** (and guard runtime-null `const char*` safely before constructing `std::string_view`!):
 
    ```cpp
-   [[deprecated("Pass std::string_view instead of const char*")]]
-   static TlsClient from_c_host(const char* host, std::uint16_t port) {
-       return TlsClient{host != nullptr ? std::string_view{host} : std::string_view{}, port};
-   }
+   #include <cstddef>
+   #include <cstdint>
+   #include <span>
+   #include <string_view>
 
-   [[deprecated("Use send_frame(std::span<const std::byte>) returning TlsStatus")]]
-   int send_frame(const std::uint8_t* data, std::size_t len) noexcept;
+   struct [[nodiscard]] TlsStatus {};
+
+   class TlsClient {
+   public:
+       explicit TlsClient(std::string_view host, std::uint16_t port);
+       TlsClient(std::nullptr_t, std::uint16_t) = delete;
+
+       [[nodiscard]] TlsStatus send_frame(std::span<const std::byte> frame) noexcept;
+
+       [[deprecated("Pass std::string_view instead of const char*")]]
+       static TlsClient from_c_host(const char* host, std::uint16_t port) {
+           return TlsClient{host != nullptr ? std::string_view{host} : std::string_view{}, port};
+       }
+
+       [[deprecated("Use send_frame(std::span<const std::byte>) returning TlsStatus")]]
+       int send_frame(const std::uint8_t* data, std::size_t len) noexcept;
+   };
    ```
 
    *(Watch overload resolution: `const char*` silently **wins over** `std::string_view` for string literals via standard array-to-pointer decay! Marking a `TlsClient(const char*, uint16_t)` constructor `[[deprecated]]` would fire deprecation warnings on every `"literal"` caller—prefer a named `[[deprecated]] static from_c_host` factory or an un-deprecated null-safe `const char*` delegating constructor!)*
