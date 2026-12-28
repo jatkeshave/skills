@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -74,7 +75,44 @@ class TestGitHotspotsCLIAndEdgeCases(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             proc = _run_cli("--repo", tmp, "--json")
             self.assertEqual(proc.returncode, 1)
-            self.assertIn("ERROR:", proc.stderr)
+            self.assertIn(
+                f"ERROR: Target path is not inside a git repository: {tmp}",
+                proc.stderr,
+            )
+
+    def test_missing_path_and_broken_symlink_exit_1_with_does_not_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "no_such_repo"
+            missing_proc = _run_cli("--repo", str(missing), "--json")
+            self.assertEqual(missing_proc.returncode, 1)
+            self.assertIn(
+                f"ERROR: Target path does not exist: {missing}",
+                missing_proc.stderr,
+            )
+
+            broken_link = Path(tmp) / "dangling_repo_link"
+            os.symlink(Path(tmp) / "missing_target", broken_link)
+            broken_proc = _run_cli("--repo", str(broken_link), "--json")
+            self.assertEqual(broken_proc.returncode, 1)
+            self.assertIn(
+                f"ERROR: Target path does not exist: {broken_link}",
+                broken_proc.stderr,
+            )
+
+    def test_regular_file_passed_to_repo_exits_1_with_must_be_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _git(repo, "init")
+            _write_and_stage(repo, "README.md", "# Demo\n")
+            _git(repo, "commit", "-m", "docs: add readme")
+
+            file_target = repo / "README.md"
+            proc = _run_cli("--repo", str(file_target), "--json")
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn(
+                f"ERROR: Target --repo path must be a directory: {file_target}",
+                proc.stderr,
+            )
 
     def test_empty_and_single_commit_repositories_exit_0_cleanly(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -349,6 +387,259 @@ class TestGitHotspotsCLIAndEdgeCases(unittest.TestCase):
                 with self.subTest(flag=flag, val=val):
                     proc = _run_cli("--repo", str(repo), flag, val)
                     self.assertEqual(proc.returncode, 2)
+
+    def test_split_cochange_arrays_and_markdown_sections_prevent_crowding_out(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _git(repo, "init")
+
+            # 3 weaker cross-directory pairs (each co-changes 3 times, plus solo commits)
+            cross_pairs = (
+                ("src/alpha/a.py", "src/beta/b.py"),
+                ("src/gamma/c.py", "src/delta/d.py"),
+                ("src/epsilon/e.py", "src/zeta/f.py"),
+            )
+            for idx in range(3):
+                for file_a, file_b in cross_pairs:
+                    _write_and_stage(repo, file_a, f"v = {idx}\n")
+                    _write_and_stage(repo, file_b, f"v = {idx}\n")
+                    _git(repo, "commit", "-m", f"feat: cross pair {file_a} {idx}")
+            for file_a, _ in cross_pairs:
+                _write_and_stage(repo, file_a, "solo = True\n")
+                _git(repo, "commit", "-m", f"fix: solo {file_a}")
+
+            # 2 high-Jaccard (1.0) same-directory micro-file clusters (5 co-changes each)
+            same_pairs = (
+                ("src/orders/dto.py", "src/orders/mapper.py"),
+                ("src/orders/handler.py", "src/orders/validator.py"),
+            )
+            for idx in range(5):
+                for file_a, file_b in same_pairs:
+                    _write_and_stage(repo, file_a, f"step = {idx}\n")
+                    _write_and_stage(repo, file_b, f"step = {idx}\n")
+                    _git(repo, "commit", "-m", f"feat: micro cluster {file_a} {idx}")
+
+            json_proc = _run_cli(
+                "--repo",
+                str(repo),
+                "--min-cochanges",
+                "3",
+                "--top",
+                "2",
+                "--json",
+            )
+            self.assertEqual(json_proc.returncode, 0, json_proc.stderr)
+            report = json.loads(json_proc.stdout)
+
+            self.assertIsNone(report["subdir"])
+            self.assertEqual(len(report["cross_directory_pairs"]), 2)
+            self.assertTrue(
+                all(p["cross_directory"] for p in report["cross_directory_pairs"])
+            )
+
+            # Same-directory micro-file pairs get their own [:top] budget and are NOT crowded out
+            self.assertEqual(len(report["same_directory_pairs"]), 2)
+            self.assertTrue(
+                all(not p["cross_directory"] for p in report["same_directory_pairs"])
+            )
+            same_found = {
+                (p["file_a"], p["file_b"]): p for p in report["same_directory_pairs"]
+            }
+            self.assertEqual(set(same_found), set(same_pairs))
+            for pair_key in same_pairs:
+                self.assertEqual(same_found[pair_key]["cochanges"], 5)
+                self.assertAlmostEqual(same_found[pair_key]["jaccard"], 1.0, places=4)
+
+            # Backward-compatible combined cochange_pairs keeps cross-dir-first ordering sliced to [:top]
+            self.assertEqual(len(report["cochange_pairs"]), 2)
+            self.assertEqual(report["cochange_pairs"], report["cross_directory_pairs"])
+
+            md_proc = _run_cli(
+                "--repo",
+                str(repo),
+                "--min-cochanges",
+                "3",
+                "--top",
+                "2",
+            )
+            self.assertEqual(md_proc.returncode, 0, md_proc.stderr)
+            md = md_proc.stdout
+            self.assertNotIn("Subdirectory Filter:", md)
+            self.assertNotIn("## Top Co-Change Coupling Pairs", md)
+            self.assertIn("## Cross-Directory Seam Leakage Pairs", md)
+            self.assertIn("## Same-Directory Shallow Fragmentation Pairs", md)
+            self.assertIn("| File A | File B | Co-Changes | Jaccard |", md)
+            self.assertIn("`src/orders/handler.py`", md)
+            self.assertIn("`src/orders/validator.py`", md)
+
+    def test_boundary_aware_subdir_filtering_and_escape_rejection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _git(repo, "init")
+
+            # 3 commits coupling src/orders/checkout.py + src/orders/types.py + src/billing/ledger.py
+            for idx in range(3):
+                _write_and_stage(repo, "src/orders/checkout.py", f"v = {idx}\n")
+                _write_and_stage(repo, "src/orders/types.py", f"v = {idx}\n")
+                _write_and_stage(repo, "src/billing/ledger.py", f"v = {idx}\n")
+                _git(repo, "commit", "-m", f"feat: orders and billing {idx}")
+
+            # 1 external solo commit on src/billing/ledger.py -> commits(ledger)=4, jaccard(checkout, ledger)=3/4=0.75
+            _write_and_stage(repo, "src/billing/ledger.py", "solo = 1\n")
+            _git(repo, "commit", "-m", "fix: billing solo")
+
+            # 3 commits in sibling prefix trap src/orders_v2/* (must NOT match --subdir src/orders)
+            for idx in range(3):
+                _write_and_stage(repo, "src/orders_v2/a.py", f"v = {idx}\n")
+                _write_and_stage(repo, "src/orders_v2/b.py", f"v = {idx}\n")
+                _git(repo, "commit", "-m", f"feat: orders_v2 {idx}")
+
+            # 3 external-only cross-directory commits src/auth/* <-> src/audit/* (must be excluded)
+            for idx in range(3):
+                _write_and_stage(repo, "src/auth/login.py", f"v = {idx}\n")
+                _write_and_stage(repo, "src/audit/events.py", f"v = {idx}\n")
+                _git(repo, "commit", "-m", f"feat: auth and audit {idx}")
+
+            proc = _run_cli(
+                "--repo",
+                str(repo),
+                "--subdir",
+                "./src/orders/",
+                "--min-cochanges",
+                "2",
+                "--json",
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            report = json.loads(proc.stdout)
+
+            self.assertEqual(report["subdir"], "src/orders")
+            self.assertEqual(report["commits_scanned"], 10)
+
+            churn_paths = {row["path"] for row in report["top_churn"]}
+            self.assertEqual(
+                churn_paths,
+                {"src/orders/checkout.py", "src/orders/types.py"},
+            )
+
+            self.assertEqual(len(report["same_directory_pairs"]), 1)
+            same_pair = report["same_directory_pairs"][0]
+            self.assertEqual(
+                (same_pair["file_a"], same_pair["file_b"]),
+                ("src/orders/checkout.py", "src/orders/types.py"),
+            )
+            self.assertAlmostEqual(same_pair["jaccard"], 1.0, places=4)
+
+            cross_map = {
+                (p["file_a"], p["file_b"]): p for p in report["cross_directory_pairs"]
+            }
+            self.assertEqual(
+                set(cross_map),
+                {
+                    ("src/billing/ledger.py", "src/orders/checkout.py"),
+                    ("src/billing/ledger.py", "src/orders/types.py"),
+                },
+            )
+            self.assertAlmostEqual(
+                cross_map[("src/billing/ledger.py", "src/orders/checkout.py")][
+                    "jaccard"
+                ],
+                0.75,
+                places=4,
+            )
+            self.assertEqual(
+                len(report["cochange_pairs"]),
+                len(report["cross_directory_pairs"])
+                + len(report["same_directory_pairs"]),
+            )
+
+            md_proc = _run_cli(
+                "--repo",
+                str(repo),
+                "--subdir",
+                "src/orders",
+                "--min-cochanges",
+                "2",
+            )
+            self.assertEqual(md_proc.returncode, 0, md_proc.stderr)
+            self.assertIn("- **Subdirectory Filter:** `src/orders`", md_proc.stdout)
+
+            dot_proc = _run_cli("--repo", str(repo), "--subdir", ".", "--json")
+            self.assertEqual(dot_proc.returncode, 0, dot_proc.stderr)
+            self.assertIsNone(json.loads(dot_proc.stdout)["subdir"])
+
+            escape_proc = _run_cli("--repo", str(repo), "--subdir", "../escape")
+            self.assertEqual(escape_proc.returncode, 1)
+            self.assertIn(
+                "ERROR: --subdir escapes repository root: ../escape",
+                escape_proc.stderr,
+            )
+
+    def test_markdown_escapes_pipes_and_backticks_without_corrupting_columns(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _git(repo, "init")
+
+            pipe_file = "src/orders/a|b.py"
+            tick_file = "src/billing/c`d.py"
+            trailing_double_tick_file = "src/orders/edge``"
+
+            for idx in range(2):
+                _write_and_stage(repo, pipe_file, f"x = {idx}\n")
+                _write_and_stage(repo, tick_file, f"y = {idx}\n")
+                _write_and_stage(repo, trailing_double_tick_file, f"z = {idx}\n")
+                _git(repo, "commit", "-m", f"feat: weird names {idx}")
+
+            md_proc = _run_cli(
+                "--repo",
+                str(repo),
+                "--subdir",
+                "src/orders",
+                "--min-cochanges",
+                "2",
+            )
+            self.assertEqual(md_proc.returncode, 0, md_proc.stderr)
+            md = md_proc.stdout
+
+            self.assertIn(r"`src/orders/a\|b.py`", md)
+            self.assertIn("``src/billing/c`d.py``", md)
+            self.assertIn("``` src/orders/edge`` ```", md)
+
+            section = ""
+            for line in md.splitlines():
+                if line.startswith("## "):
+                    section = line
+                    continue
+                if not line.startswith("|"):
+                    continue
+                # Split only on unescaped table cell delimiters '|'
+                raw_cells = re.split(r"(?<!\\)\|", line.strip())
+                interior_cells = raw_cells[1:-1]
+                if section == "## Top Churn Hotspots":
+                    self.assertEqual(len(interior_cells), 6, line)
+                elif section in (
+                    "## Cross-Directory Seam Leakage Pairs",
+                    "## Same-Directory Shallow Fragmentation Pairs",
+                ):
+                    self.assertEqual(len(interior_cells), 4, line)
+
+        mod = _load_hotspots_module()
+        synthetic = mod.HotspotReport(
+            repo="/tmp/repo|with`tick",
+            subdir="sub|dir`x`",
+            commits_scanned=1,
+            bulk_commits_skipped=0,
+            top_churn=[],
+            cross_directory_pairs=[],
+            same_directory_pairs=[],
+            cochange_pairs=[],
+        )
+        rendered_header = mod.render_markdown(synthetic)
+        self.assertIn(r"- **Repository:** ``/tmp/repo\|with`tick``", rendered_header)
+        self.assertIn(r"- **Subdirectory Filter:** `` sub\|dir`x` ``", rendered_header)
 
 
 if __name__ == "__main__":
