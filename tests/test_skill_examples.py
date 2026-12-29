@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -246,14 +247,23 @@ def _run_discovered_testcases(ns: dict[str, object], label: str) -> str | None:
 
 def _execute_python_block_isolated(blk: FencedBlock) -> str | None:
     compiled = compile(blk.body, blk.label, "exec")
+    mod_name = "__skill_snippet__"
     prev_cwd = Path.cwd()
+    prev_mod = sys.modules.get(mod_name)
+    mod = types.ModuleType(mod_name)
     with tempfile.TemporaryDirectory() as tmp_dir:
         try:
             os.chdir(tmp_dir)
-            ns: dict[str, object] = {"__name__": "__skill_snippet__"}
-            exec(compiled, ns)  # noqa: S102
-            return _run_discovered_testcases(ns, blk.label)
+            # Python 3.12 dataclasses._is_type reads sys.modules[cls.__module__].__dict__
+            # when from __future__ import annotations is active.
+            sys.modules[mod_name] = mod
+            exec(compiled, mod.__dict__)  # noqa: S102
+            return _run_discovered_testcases(mod.__dict__, blk.label)
         finally:
+            if prev_mod is None:
+                sys.modules.pop(mod_name, None)
+            else:
+                sys.modules[mod_name] = prev_mod
             os.chdir(prev_cwd)
 
 
