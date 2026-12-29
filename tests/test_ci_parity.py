@@ -553,8 +553,10 @@ def _strip_heading_formatting(raw: str) -> str:
         if part.startswith("`") and part.endswith("`") and len(part) >= 2:
             out.append(part.strip("`"))
         else:
-            cleaned = re.sub(r"(\*\*|__)(.*?)\1", r"\2", part)
-            cleaned = re.sub(r"(\*|_)(.*?)\1", r"\2", cleaned)
+            cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", part)
+            cleaned = re.sub(r"(?<!\w)__(.+?)__(?!\w)", r"\1", cleaned)
+            cleaned = re.sub(r"\*(.+?)\*", r"\1", cleaned)
+            cleaned = re.sub(r"(?<!\w)_(.+?)_(?!\w)", r"\1", cleaned)
             out.append(cleaned)
     return "".join(out).strip().lower()
 
@@ -822,6 +824,7 @@ class TestLocalCiParity(unittest.TestCase):
             guide.write_text(
                 "# Guide Overview\n\n"
                 "## Step 1: `Parse` & Verify (16)\n\n"
+                "## Stringified atlas_doc_format Envelopes\n\n"
                 "### Example\n\n"
                 "## Step 2\n\n"
                 "### Example\n",
@@ -833,6 +836,7 @@ class TestLocalCiParity(unittest.TestCase):
                 "# Valid Links\n\n"
                 "- [Same file](#valid-links)\n"
                 "- [Guide anchor](./guide.md#step-1-parse--verify-16)\n"
+                "- [Intraword underscore](./guide.md#stringified-atlas_doc_format-envelopes)\n"
                 "- [Duplicate heading slug](./guide.md#example-1)\n"
                 "- [External](https://example.com/docs)\n"
                 "- [Mail](mailto:team@example.com)\n"
