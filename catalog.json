@@ -24,16 +24,29 @@
     },
     {
       "name": "code-quality",
-      "description": "Use when writing, reviewing, or refactoring functions and classes, or when code has code smells, high complexity, primitive obsession, duplicate branches, or pass-through wrappers.",
+      "description": "Use when writing or refactoring functions and classes with code smells, high cognitive complexity, primitive obsession, duplicate branches, or pass-through wrappers. Also use when fixing unbounded async fan-out, missing outbound timeouts, N+1 query loops, unsafe non-idempotent retries, or TOCTOU state races.",
+      "license": "MIT",
+      "compatibility": "",
+      "metadata": {
+        "version": "0.2.0",
+        "author": "Keshav Jat",
+        "category": "code-quality",
+        "tags": "refactoring,code-smells,solid,design-patterns,async,reliability,clean-code,static-analysis"
+      },
+      "path": "skills/code-quality"
+    },
+    {
+      "name": "code-review",
+      "description": "Use when reviewing pull requests, git diffs, commits, or proposed patches for bugs, security risks, contract breaks, concurrency hazards, or missing boundary tests.",
       "license": "MIT",
       "compatibility": "",
       "metadata": {
         "version": "0.1.0",
         "author": "Keshav Jat",
-        "category": "code-quality",
-        "tags": "refactoring,code-smells,solid,design-patterns,clean-code,static-analysis"
+        "category": "code-review",
+        "tags": "code-review,pull-request,diff,security,blast-radius,reliability"
       },
-      "path": "skills/code-quality"
+      "path": "skills/code-review"
     },
     {
       "name": "codebase-architecture",
@@ -41,23 +54,23 @@
       "license": "MIT",
       "compatibility": "",
       "metadata": {
-        "version": "0.1.0",
+        "version": "0.2.0",
         "author": "Keshav Jat",
         "category": "architecture",
-        "tags": "architecture,deep-modules,modularity,coupling,hotspots,domain-boundaries"
+        "tags": "architecture,deep-modules,modularity,coupling,hotspots,module-graph,domain-boundaries"
       },
       "path": "skills/codebase-architecture"
     },
     {
       "name": "modern-cpp-design",
-      "description": "Use when writing, reviewing, or modernizing C++17, C++20, or C++23 code with ownership, special members, templates, polymorphism, header coupling, or raw pointers. Also use when choosing a C++ design pattern or idiom such as Visitor, Observer, Builder, CRTP, or Type Erasure.",
+      "description": "Use when writing, refactoring, or modernizing C++17, C++20, or C++23 code with ownership, special members, concurrency, atomics, polymorphism, header coupling, or raw pointers. Also use when choosing a C++ design pattern, idiom, or hot-path memory layout such as Visitor, Builder, CRTP, Type Erasure, or PMR arenas.",
       "license": "MIT",
       "compatibility": "",
       "metadata": {
-        "version": "0.2.0",
+        "version": "0.3.0",
         "author": "Keshav Jat",
         "category": "cpp",
-        "tags": "cpp,modern-cpp,raii,design-patterns,crtp,pimpl,clang-tidy"
+        "tags": "cpp,modern-cpp,raii,concurrency,pmr,design-patterns,crtp,pimpl,clang-tidy"
       },
       "path": "skills/modern-cpp-design"
     },
@@ -80,7 +93,7 @@
       "license": "MIT",
       "compatibility": "",
       "metadata": {
-        "version": "0.1.0",
+        "version": "0.2.0",
         "author": "Keshav Jat",
         "category": "testing",
         "tags": "unit-testing,bva,mcdc,property-based-testing,mutation-testing,fuzzing"
