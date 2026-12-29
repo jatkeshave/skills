@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.9.0](https://github.com/jatkeshave/skills/compare/v0.8.0...v0.9.0) (2026-12-29)
+
+
+### Features
+
+* **code-quality:** add async/IO reliability smells, code-metrics CLI integration, and escalations (0.2.0) ([4388aae](https://github.com/jatkeshave/skills/commit/4388aae1fc749f6324218972b3b675012b7b4e0c))
+* **code-quality:** add stdlib AST and cognitive complexity metrics CLI ([b6a8e93](https://github.com/jatkeshave/skills/commit/b6a8e9364bcb993a55a490577ff48434df112589))
+* **code-review:** add blast-radius calibrated diff and PR review skill (0.1.0) ([ca7a0d7](https://github.com/jatkeshave/skills/commit/ca7a0d7ed8d816498a7537a0abe975c33ebd4dd0))
+* **codebase-architecture:** add static module graph, SCC cycle, and depth CLI ([bda5607](https://github.com/jatkeshave/skills/commit/bda5607931faadd0d62ebb4bd53487002f20c76a))
+* **codebase-architecture:** add subdir filtering and split co-change tables in git-hotspots ([8d2896f](https://github.com/jatkeshave/skills/commit/8d2896f1a6acd6f852a74ff0ad6ebd213240f61e))
+* **codebase-architecture:** wire module-graph CLI, subdir hotspots, and Stage 4 handoffs (0.2.0) ([74dfdaf](https://github.com/jatkeshave/skills/commit/74dfdafed5b59cdcfe7093acd1f4a627fc9359c9))
+* **modern-cpp-design:** add concurrency, memory layout, TSan gate, and POSIX refinements (0.3.0) ([f559d1d](https://github.com/jatkeshave/skills/commit/f559d1d69916705124525002cb6d81f47b18bbb1))
+* **unit-test-design:** add symmetric cross-skill escalation contracts (0.2.0) ([f05cfed](https://github.com/jatkeshave/skills/commit/f05cfed36d3a6b32cbdccb22429ea5139b9b43e9))
+
+
+### Bug Fixes
+
+* resolve whole-branch review findings across concurrency, JSON, metrics, and CI gates ([05a2e95](https://github.com/jatkeshave/skills/commit/05a2e95b5f9acbab6bd258029f0c30f0ada97872))
+* **tests:** preserve intraword underscores in heading anchor slugs ([6a4d862](https://github.com/jatkeshave/skills/commit/6a4d86255fc23fe1a3e4dfb1ab339e626713198d))
+* **tests:** register temporary module in sys.modules for Python 3.12 dataclasses ([ce3f596](https://github.com/jatkeshave/skills/commit/ce3f596e76fffbf40fd6fa73085c3a9603bd459e))
+
 ## [0.8.0](https://github.com/jatkeshave/skills/compare/v0.7.0...v0.8.0) (2026-12-28)
 
 
