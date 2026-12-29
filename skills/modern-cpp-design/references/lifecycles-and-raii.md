@@ -35,7 +35,7 @@ static_assert(std::is_nothrow_destructible_v<TelemetrySession>);
 
 ## 2. The 7-Slot `Rule of Seven` Audit (Strictly for RAII Handles & PIMPL)
 
-When a class owns a raw handle (`POSIX int fd`, `SOCKET`, `FILE*`, `mmap` region) or `std::unique_ptr<Impl>`, audit all **seven** lifecycle functions explicitly:
+When a class owns a raw handle (`POSIX int fd`, `SOCKET`, `FILE*`, `mmap` region, with named sentinel `static constexpr int kInvalidFd = -1;`) or `std::unique_ptr<Impl>`, audit all **seven** lifecycle functions explicitly:
 
 | Slot | Code | Lifecycle Member | Rule for Exclusive OS / C Resource Handle | Rule for `PIMPL` (`std::unique_ptr<Impl>`) |
 | --- | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ When a class owns a raw handle (`POSIX int fd`, `SOCKET`, `FILE*`, `mmap` region
 | **2** | `CC` | Copy Constructor (`T(const T&)`) | `= delete` (never implicitly `dup()` a kernel descriptor inside copy. Expose explicit fallible `.duplicate()` if needed) | `= delete` for unique handles. Deep-copy `*other.impl_` in `.cpp` if value-copyable |
 | **3** | `MC` | Move Constructor (`T(T&&) noexcept`) | Must be `noexcept`! Transfer via `std::exchange(other.fd_, kInvalidFd)` | Declare `T(T&&) noexcept;` in `.hpp` and define `= default;` **in `.cpp`** |
 | **4** | `CA` | Copy Assignment (`operator=(const T&)`) | `= delete` | `= delete` (or Copy-and-Swap in `.cpp` if value-copyable) |
-| **5** | `MA` | Move Assignment (`operator=(T&&) noexcept`) | Must be `noexcept` and **self-move safe**: `if (this != &other) { close(); fd_ = std::exchange(other.fd_, -1); }` | Declare `T& operator=(T&&) noexcept;` in `.hpp` and define `= default;` **in `.cpp`** |
+| **5** | `MA` | Move Assignment (`operator=(T&&) noexcept`) | Must be `noexcept` and **self-move safe**: `if (this != &other) { close(); fd_ = std::exchange(other.fd_, kInvalidFd); }` | Declare `T& operator=(T&&) noexcept;` in `.hpp` and define `= default;` **in `.cpp`** |
 | **6** | `De` | Destructor (`~T() noexcept`) | Implicitly or explicitly `noexcept`. Releases handle if valid and **never** throws | Declare `~T();` in `.hpp` and define `~T() = default;` **in `.cpp`** after `Impl` is complete |
 | **7** | `PC` | Parametric Constructor (`explicit T(...)`) | Mark `explicit` (`C.46`) and enforce valid invariant or throw/return factory error (`O_CLOEXEC` on POSIX FDs) | Mark `explicit` (even 2-arg constructors when implicit `{host, port}` conversion is undesirable). Allocate `std::make_unique<Impl>(...)` in `.cpp` |
 
@@ -59,8 +59,9 @@ Always assert `static_assert(std::is_nothrow_move_constructible_v<T> && std::is_
 ### POSIX File Descriptor Sharp Edges
 
 1. Always pass `O_CLOEXEC` (`::open(..., flags | O_CLOEXEC, mode)`) and `F_DUPFD_CLOEXEC` so descriptors do not leak across `fork`/`exec`.
-2. Retry `::open` and `::write` on `errno == EINTR`, **but NEVER retry `::close(fd)` on `EINTR`**. On Linux and POSIX.1-2008, the kernel closes `fd` before returning `EINTR`, so retrying can close another thread's recycled descriptor.
-3. Note for `clang-tidy`: `::open` and `::fcntl` are C variadic functions and trigger `cppcoreguidelines-pro-type-vararg`. Isolate the single syscall line with `// NOLINT(cppcoreguidelines-pro-type-vararg)` and an explanation, rather than disabling `cppcoreguidelines-*` globally.
+2. Retry `::open` on `errno == EINTR`, **but NEVER retry `::close(fd)` on `EINTR`**. On **Linux**, the kernel closes `fd` unconditionally before returning `EINTR`; under **POSIX.1-2008**, the state of `fd` after `EINTR` is left unspecified (POSIX.1-2024 introduces `posix_close()`). In both cases, retrying `::close(fd)` in a multithreaded process risks closing a recycled descriptor already assigned to another thread.
+3. **Loop `::write` until all bytes drain:** `::write(fd, ptr, remaining)` may return a partial byte count (`0 < n < remaining`) on pipes, sockets, or signals. Advance `ptr += n` and `remaining -= static_cast<std::size_t>(n)` in a loop, retrying `-1` on `errno == EINTR` (and polling/handling `EAGAIN` on non-blocking descriptors) rather than wrapping a single `::write` call in `do/while (errno == EINTR)`.
+4. Note for `clang-tidy`: `::open` and `::fcntl` are C variadic functions and trigger `cppcoreguidelines-pro-type-vararg`. Isolate the single syscall line with `// NOLINT(cppcoreguidelines-pro-type-vararg)` and an explanation, rather than disabling `cppcoreguidelines-*` globally.
 
 ## 3. Smart Pointers and Non-Owning Vocabulary Types
 

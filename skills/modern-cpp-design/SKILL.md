@@ -1,12 +1,12 @@
 ---
 name: modern-cpp-design
-description: "Use when writing, reviewing, or modernizing C++17, C++20, or C++23 code with ownership, special members, templates, polymorphism, header coupling, or raw pointers. Also use when choosing a C++ design pattern or idiom such as Visitor, Observer, Builder, CRTP, or Type Erasure."
+description: "Use when writing, refactoring, or modernizing C++17, C++20, or C++23 code with ownership, special members, concurrency, atomics, polymorphism, header coupling, or raw pointers. Also use when choosing a C++ design pattern, idiom, or hot-path memory layout such as Visitor, Builder, CRTP, Type Erasure, or PMR arenas."
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   author: "Keshav Jat"
   category: "cpp"
-  tags: "cpp,modern-cpp,raii,design-patterns,crtp,pimpl,clang-tidy"
+  tags: "cpp,modern-cpp,raii,concurrency,pmr,design-patterns,crtp,pimpl,clang-tidy"
 ---
 
 # Modern C++ Design
@@ -19,8 +19,8 @@ Write and modernize `C++17`, `C++20`, and `C++23` code using value semantics, `R
 
 - Use this skill when writing or modernizing `C++17`, `C++20`, or `C++23` classes, resource handles, templates, or header files.
 - Use this skill when replacing raw `new`/`delete`, `const char*`, `(const uint8_t*, size_t)` pairs, or Java-style `shared_ptr` + `virtual` hierarchies.
-- Use this skill when deciding between `Rule of Zero`, `Rule of Five`, `Rule of Seven` lifecycle audits, `std::variant`, `concepts`, `CRTP`, `Type Erasure`, `NVI`, or `PIMPL`.
-- Do not use this skill for non-C++ code smells (`code-quality`) or language-agnostic package boundary audits (`codebase-architecture`).
+- Use this skill when deciding between `Rule of Zero`, `Rule of Five`, `Rule of Seven` lifecycle audits, `std::jthread`, `std::pmr`, `std::variant`, `concepts`, `CRTP`, `Type Erasure`, `NVI`, or `PIMPL`.
+- Do not use this skill for non-C++ code smells (`code-quality`), multi-package boundary audits (`codebase-architecture`), or read-only diff reviews (`code-review`).
 
 ## Core Principles
 
@@ -39,6 +39,7 @@ Check the project's C++ standard flag, then match every observable code shape be
 | Raw `const char*`, `(const T*, size_t)` buffers, dangling views, or magic negative `int` error codes | Non-owning view lifetimes (`std::string_view`, `std::span`) and null guards in [lifecycles-and-raii.md](./references/lifecycles-and-raii.md) | `C++17`/`C++20` `[[nodiscard]]` result types, `C++23` `std::expected`, and `[[deprecated]]` caller bridges in [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) |
 | `std::shared_ptr<IBase>` + `virtual` Visitor, Strategy, State, or template policy hooks | 4-tier dispatch matrix, `C++17` `CRTP` fallback, and `C++23` deducing `this` in [polymorphism-and-idioms.md](./references/polymorphism-and-idioms.md) | Modernized `GoF` catalog in [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) |
 | Heavy third-party headers exposed in private class fields across many `.cpp` translation units | `PIMPL` (`std::unique_ptr<Impl>`) out-of-line destructor and move rules in [polymorphism-and-idioms.md](./references/polymorphism-and-idioms.md) | Multi-TU incomplete-type compile check in [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) |
+| `std::thread`, `.detach()`, multi-mutex locks, condition variables, `std::atomic`, false sharing, or hot-loop container churn | `std::jthread`, `std::stop_token`, `std::scoped_lock`, `alignas(64)`, and `std::pmr` arenas in [concurrency-and-memory.md](./references/concurrency-and-memory.md) | Separate ThreadSanitizer (`-fsanitize=thread`) gate in [concurrency-and-memory.md](./references/concurrency-and-memory.md) |
 | New feature or design choice for cold-path runtime sinks, hot-loop data, shared-library plugins, or legacy process-wide state | Problem-to-idiom table in [idiom-selection.md](./references/idiom-selection.md) | Toolchain verification gates in [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) |
 
 ## Stage 2: Ownership, Lifecycles, and Safe C-API Modernization
@@ -103,10 +104,16 @@ template <HashPolicy H>
 
 Read [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) and **execute** real tool commands before finishing (`REQUIRED SUB-SKILL: Use unit-test-design`):
 
-1. **Include every standard header explicitly (`IWYU`).** Never assume transitive includes such as `<bit>`, `<utility>`, `<cstddef>`, `<cstdint>`, or `<span>`.
-2. **Compile across separate translation units.** Compile implementation `.cpp` and test `.cpp` separately (where `test.cpp` includes only the public `.hpp`) with `-std=c++20 -Wall -Wextra -Wpedantic -Wconversion -Werror`.
-3. **Run ASan + UBSan (`-fsanitize=address,undefined`).** If the environment lacks `libasan` or `libubsan` (`cannot find libasan`), record the exact linker output and compile + run with `-D_GLIBCXX_ASSERTIONS -O1 -g` instead.
-4. **Run `clang-tidy` with explicit checks.** When no `.clang-tidy` file exists, pass `--checks='-*,bugprone-*,cppcoreguidelines-*,modernize-*,performance-*,-modernize-use-trailing-return-type'` so `clang-tidy` does not fail with `no checks enabled`. Fix every diagnostic in your code.
+1. **Include every standard header explicitly (`IWYU`).** Never assume transitive includes such as `<bit>`, `<utility>`, `<cstddef>`, `<cstdint>`, `<memory_resource>`, or `<span>`.
+2. **Compile across separate translation units.** Compile implementation `.cpp` and test `.cpp` separately (where `test.cpp` includes only the public `.hpp`) with `-std=c++20 -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror`.
+3. **Run ASan + UBSan and ThreadSanitizer.** Run `-fsanitize=address,undefined` on all code, plus a separate `-fsanitize=thread` build whenever threads, mutexes, or atomics appear. When host sanitizer libraries are missing (`cannot find libasan` or `libtsan`), record the exact linker output and run `-D_GLIBCXX_ASSERTIONS -O1 -g`.
+4. **Run `clang-tidy` with explicit checks.** When no `.clang-tidy` file exists, pass `--checks='-*,bugprone-*,cppcoreguidelines-*,modernize-*,performance-*,-modernize-use-trailing-return-type,-cppcoreguidelines-avoid-magic-numbers'` so `clang-tidy` does not fail with `no checks enabled`. Fix every diagnostic in your code.
+
+## Cross-Skill Escalation and Handoff
+
+- **Before and during Stage 4 test verification:** Pin boundaries, state transitions, and concurrency invariants (`REQUIRED SUB-SKILL: Use unit-test-design`).
+- **Import cycles, pass-through layers, or `Shotgun Surgery` across `3+` modules or directories:** Escalate boundary redesign to `codebase-architecture` first.
+- **Non-C++ modules or read-only PR reviews:** Route non-C++ code smells to `code-quality`, and route read-only diff audits to `code-review`.
 
 ## Red Flags — Stop and Fix Your Code
 
@@ -116,6 +123,7 @@ Read [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) and **execute**
 - Defining `~Foo() = default;` inline inside `foo.hpp` when `Foo` holds `std::unique_ptr<Impl>` to an incomplete `Impl` type.
 - Using `std::shared_ptr<IBase>` + `virtual` Visitor/Strategy on a closed type set or compile-time policy.
 - Deleting legacy C-pointer public overloads in a header included by hundreds of files without `[[deprecated]]` bridges or caller verification.
+- Using detached `std::thread`, unverified `memory_order_relaxed` flags, header `std::hardware_destructive_interference_size`, or unbounded `thread_local` scratch caches instead of `std::jthread` and `std::pmr`.
 
 ## Common Rationalizations
 
@@ -126,6 +134,7 @@ Read [gof-modernized-cpp.md](./references/gof-modernized-cpp.md) and **execute**
 | "`std::expected` is cleaner, so I'll put it in `tls_client.hpp`." | `<expected>` requires `C++23` and breaks `C++17`/`C++20` translation units. Default to `C++20` `[[nodiscard]]` result structs unless `C++23` is active. |
 | "Running `clang-tidy file.cpp -- -std=c++20` without `--checks` is enough." | Without `.clang-tidy`, bare `clang-tidy` exits with `Error: no checks enabled`. Pass explicit `--checks=...` flags. |
 | "`std::shared_ptr` is safer than thinking about value lifetimes." | `shared_ptr` adds heap allocation, atomic refcount contention, and shared mutable state. Default to values, references, views, and `unique_ptr`. |
+| "`memory_order_relaxed` and `thread_local` vectors make our hot loop faster." | Unverified `relaxed` flags cause data-race UB, and `thread_local` hoards heap memory. Use acquire/release or mutexes, `alignas(64)`, and stack `std::pmr` arenas. |
 
 ## Completion Evidence Contract
 
