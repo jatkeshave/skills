@@ -218,7 +218,7 @@ def _normalize_subdir(repo_root: Path, raw_subdir: str | None) -> str | None:
     norm = posixpath.normpath(cleaned)
     if norm == ".":
         return None
-    if norm.startswith("/") or norm == ".." or norm.startswith("../"):
+    if norm == ".." or norm.startswith(("/", "../")):
         raise ValueError(raw_subdir)
     root_resolved = repo_root.resolve()
     (root_resolved / norm).resolve().relative_to(root_resolved)
