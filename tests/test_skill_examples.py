@@ -644,6 +644,53 @@ int main() {
                 f"clang-tidy failed on NoDestroy:\n{tidy_proc.stdout}\n{tidy_proc.stderr}",
             )
 
+    @unittest.skipUnless(shutil.which("clang-tidy"), "clang-tidy not installed")
+    def test_all_modern_cpp_blocks_pass_clang_tidy(self) -> None:
+        all_blocks = _collect_skill_code_blocks("cpp", "python")
+        opted_out, opt_errors = validate_snippet_only_opt_outs(all_blocks)
+        self.assertEqual(opt_errors, [], "\n".join(opt_errors))
+
+        cpp_blocks = [
+            blk
+            for blk in all_blocks
+            if blk.lang == "cpp"
+            and blk.md_path.resolve().is_relative_to(CPP_SKILL_DIR.resolve())
+            and (blk.md_path, blk.start_line) not in opted_out
+        ]
+        self.assertGreaterEqual(len(cpp_blocks), 10)
+
+        checks = (
+            "-*,bugprone-*,cppcoreguidelines-*,modernize-*,performance-*,"
+            "-modernize-use-trailing-return-type,-cppcoreguidelines-avoid-magic-numbers"
+        )
+        failures: list[str] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            for idx, blk in enumerate(cpp_blocks):
+                std, std_err = _resolve_cpp_standard(blk)
+                if std_err is not None:
+                    failures.append(std_err)
+                    continue
+                tu = Path(tmp) / f"block_{idx}.cpp"
+                tu.write_text(blk.body + "\n", encoding="utf-8")
+                proc = subprocess.run(
+                    [
+                        "clang-tidy",
+                        str(tu),
+                        f"--checks={checks}",
+                        "--warnings-as-errors=*",
+                        "--",
+                        f"-std={std}",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if proc.returncode != 0:
+                    failures.append(
+                        f"{blk.label} (std={std}) failed clang-tidy:\n{proc.stdout.strip()}\n{proc.stderr.strip()}"
+                    )
+        self.assertEqual(failures, [], "\n\n".join(failures))
+
     def test_modern_cpp_description_names_pattern_triggers(self) -> None:
         data, _body, _line = parse_skill_file(CPP_SKILL_DIR / "SKILL.md")
         description = str(data["description"])

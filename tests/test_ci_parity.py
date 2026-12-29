@@ -24,9 +24,12 @@ TRAILING_HASH_RE = re.compile(r"(?:[ \t]+#+)?[ \t]*$")
 THEMATIC_BREAK_RE = re.compile(r"^[ \t]{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 LIST_ITEM_RE = re.compile(r"^([ \t]*)([-*+]|\d+[.)])([ \t]+)\S")
 TABLE_DELIM_RE = re.compile(
-    r"^[ \t]*\|?(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*:?-+:?[ \t]*\|?[ \t]*$"
+    r"^[ \t]*(?:\|(?:[ \t]*:?-+:?[ \t]*\|)+|(?:\|[ \t]*)?:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)+\|?)[ \t]*$"
 )
 UNESCAPED_PIPE_RE = re.compile(r"(?<!\\)\|")
+INLINE_IMAGE_RE = re.compile(
+    r"(?<!\\)!\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s<>]*))(?:\s+[\"'][^\"']*[\"'])?\s*\)"
+)
 INLINE_LINK_RE = re.compile(
     r"(?<!\\)!?\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s<>]*))(?:\s+[\"'][^\"']*[\"'])?\s*\)"
 )
@@ -591,8 +594,13 @@ def collect_markdown_heading_slugs(md_path: Path) -> set[str]:
 def _extract_line_link_targets(masked_line: str) -> list[str]:
     targets = [
         (m.group(1) if m.group(1) is not None else m.group(2))
-        for m in INLINE_LINK_RE.finditer(masked_line)
+        for m in INLINE_IMAGE_RE.finditer(masked_line)
     ]
+    without_images = INLINE_IMAGE_RE.sub("IMG", masked_line)
+    targets.extend(
+        (m.group(1) if m.group(1) is not None else m.group(2))
+        for m in INLINE_LINK_RE.finditer(without_images)
+    )
     ref_match = REF_LINK_DEF_RE.match(masked_line)
     if ref_match is not None:
         targets.append(ref_match.group(2) or ref_match.group(3))
@@ -788,6 +796,7 @@ class TestLocalCiParity(unittest.TestCase):
             ("MD047", "# Title with extra blank line at EOF\n\n"),
             ("MD058", "# Title\n\nIntro\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"),
             ("MD058", "# Title\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\nOutro\n"),
+            ("MD058", "# Title\n\nIntro\n| Single |\n| --- |\n| 1 |\n"),
         )
         for expected_rule, sample in bad_cases:
             with self.subTest(rule=expected_rule, sample=sample):
@@ -841,16 +850,18 @@ class TestLocalCiParity(unittest.TestCase):
                 "- [Missing file](./missing.md)\n"
                 "- [Bad local anchor](#no-such-anchor)\n"
                 "- [Bad remote anchor](./guide.md#missing-section)\n"
-                "- [Escapes root](../../secret.md)\n\n"
+                "- [Escapes root](../../secret.md)\n"
+                "- [![Badge](../outside.txt)](./missing-outer-badge.md)\n\n"
                 "[bad-ref]: ./missing-ref.md\n",
                 encoding="utf-8",
             )
             errs = check_relative_links(repo)
-            self.assertEqual(len(errs), 5, "\n".join(errs))
+            self.assertEqual(len(errs), 6, "\n".join(errs))
             self.assertTrue(any("missing.md" in e for e in errs))
             self.assertTrue(any("#no-such-anchor" in e for e in errs))
             self.assertTrue(any("#missing-section" in e for e in errs))
             self.assertTrue(any("escapes repository root" in e for e in errs))
+            self.assertTrue(any("missing-outer-badge.md" in e for e in errs))
             self.assertTrue(any("missing-ref.md" in e for e in errs))
 
 

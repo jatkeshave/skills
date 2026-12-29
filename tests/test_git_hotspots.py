@@ -576,6 +576,15 @@ class TestGitHotspotsCLIAndEdgeCases(unittest.TestCase):
                 escape_proc.stderr,
             )
 
+            with tempfile.TemporaryDirectory() as outside_tmp:
+                (repo / "src" / "linked_out").symlink_to(Path(outside_tmp))
+                sym_proc = _run_cli("--repo", str(repo), "--subdir", "src/linked_out")
+                self.assertEqual(sym_proc.returncode, 1)
+                self.assertIn(
+                    "ERROR: --subdir escapes repository root: src/linked_out",
+                    sym_proc.stderr,
+                )
+
     def test_markdown_escapes_pipes_and_backticks_without_corrupting_columns(
         self,
     ) -> None:

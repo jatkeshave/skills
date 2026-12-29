@@ -530,6 +530,75 @@ class TestParameterClumpsAndBraceHeuristic(unittest.TestCase):
         self.assertEqual(ts_fns[0].params, ["opts", "strict"])
         self.assertEqual(ts_fns[0].cognitive_complexity, 1)
 
+    def test_java_rust_cpp_parameterized_attributes_and_bare_return_asi(self) -> None:
+        mod = _load_metrics_module()
+        java_source = textwrap.dedent(
+            """\
+            @SuppressWarnings("all")
+            public class OrderValidator {
+                @Deprecated
+                int check(int amount) {
+                    if (amount > 0) {
+                        return amount;
+                    }
+                    return 0;
+                }
+            }
+            """
+        )
+        java_fns = mod.analyze_brace_source(java_source, "OrderValidator.java")
+        self.assertEqual(len(java_fns), 1)
+        self.assertEqual(java_fns[0].qualname, "OrderValidator.check")
+        self.assertEqual(java_fns[0].params, ["amount"])
+        self.assertEqual(java_fns[0].cognitive_complexity, 1)
+
+        rs_attr_source = textwrap.dedent(
+            """\
+            #[cfg(test)]
+            impl Guard {
+                #[inline(always)]
+                pub fn allow(flag: bool) -> bool {
+                    if flag { true } else { false }
+                }
+            }
+            """
+        )
+        rs_fns = mod.analyze_brace_source(rs_attr_source, "guard.rs")
+        self.assertEqual(len(rs_fns), 1)
+        self.assertEqual(rs_fns[0].qualname, "Guard.allow")
+        self.assertEqual(rs_fns[0].params, ["flag"])
+        self.assertEqual(rs_fns[0].cognitive_complexity, 2)
+
+        cpp_alignas_source = textwrap.dedent(
+            """\
+            struct alignas(64) PaddedSlot {
+                [[nodiscard("check")]] int load(int x) const noexcept {
+                    return x > 0 ? x : 0;
+                }
+            };
+            """
+        )
+        cpp_fns = mod.analyze_brace_source(cpp_alignas_source, "slot.hpp")
+        self.assertEqual(len(cpp_fns), 1)
+        self.assertEqual(cpp_fns[0].qualname, "PaddedSlot.load")
+        self.assertEqual(cpp_fns[0].cognitive_complexity, 1)
+
+        ts_bare_return = textwrap.dedent(
+            """\
+            function guard(a: boolean, b: boolean): number {
+                if (a)
+                    return
+                const x = b ? 1 : 2
+                return x
+            }
+            """
+        )
+        ts_fns = mod.analyze_brace_source(ts_bare_return, "guard.ts")
+        self.assertEqual(len(ts_fns), 1)
+        # if (+1, nesting=0) + top-level ternary after ASI bare return (+1, nesting=0) = 2
+        self.assertEqual(ts_fns[0].cognitive_complexity, 2)
+        self.assertEqual(ts_fns[0].max_nesting, 1)
+
     def test_brace_semicolon_free_go_ts_rust_let_if_and_call_bool_barriers(self) -> None:
         mod = _load_metrics_module()
         go_source = textwrap.dedent(

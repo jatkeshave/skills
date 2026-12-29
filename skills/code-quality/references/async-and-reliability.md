@@ -28,11 +28,11 @@ Holding a local file lock or in-process mutex prevents *two local workers* from 
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 import tempfile
 import unittest
 from contextlib import contextmanager
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterator, Protocol, Sequence
 
@@ -48,7 +48,14 @@ async def fetch_rates_bounded(
     max_concurrency: int = 16,
     timeout_seconds: float = 2.0,
 ) -> dict[str, float]:
-    if isinstance(currencies, (str, bytes)) or max_concurrency < 1 or timeout_seconds <= 0:
+    if (
+        isinstance(currencies, (str, bytes))
+        or isinstance(max_concurrency, bool)
+        or max_concurrency < 1
+        or isinstance(timeout_seconds, bool)
+        or not math.isfinite(timeout_seconds)
+        or timeout_seconds <= 0
+    ):
         raise ValueError("invalid fan-out policy or currencies sequence")
     unique_codes = tuple(dict.fromkeys(code.strip().upper() for code in currencies if code.strip()))
     semaphore = asyncio.Semaphore(max_concurrency)
@@ -57,7 +64,7 @@ async def fetch_rates_bounded(
         async with semaphore:
             async with asyncio.timeout(timeout_seconds):
                 rate = await client.fetch_rate(code)
-        if isinstance(rate, bool) or not isinstance(rate, (int, float)) or rate <= 0:
+        if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not math.isfinite(rate) or rate <= 0:
             raise ValueError(f"invalid rate for {code}")
         return code, float(rate)
 
@@ -66,10 +73,11 @@ async def fetch_rates_bounded(
     return dict(task.result() for task in tasks)
 
 
-@dataclass(frozen=True)
 class HttpFault(Exception):
-    status_code: int
-    detail: str
+    def __init__(self, status_code: int, detail: str) -> None:
+        super().__init__(f"{status_code}: {detail}")
+        self.status_code = status_code
+        self.detail = detail
 
     @property
     def is_transient(self) -> bool:
@@ -159,4 +167,61 @@ class _ReliabilityPatternSelfTest(unittest.TestCase):
             self.assertEqual(dup, {"status": "duplicate", "payout_id": "po-1"})
             self.assertEqual(calls, [("po-1", 2500), ("po-1", 2500), ("po-1", 2500)])
             self.assertEqual(sleeps, [0.05, 0.10])
+
+            bad_sleeps: list[float] = []
+            bad_calls = 0
+
+            class Permanent422Port:
+                def post_transfer(self, *, idempotency_key: str, amount_cents: int) -> str:
+                    nonlocal bad_calls
+                    bad_calls += 1
+                    if bad_calls == 1:
+                        raise HttpFault(422, "unprocessable currency")
+                    return f"tx-fixed-{idempotency_key}-{amount_cents}"
+
+            port_422 = Permanent422Port()
+            with self.assertRaises(HttpFault):
+                execute_idempotent_transfer(
+                    port_422, root, "po-422", 1000, sleep_fn=bad_sleeps.append
+                )
+            self.assertEqual(bad_calls, 1)
+            self.assertEqual(bad_sleeps, [])
+            recovered = execute_idempotent_transfer(
+                port_422, root, "po-422", 1000, sleep_fn=bad_sleeps.append
+            )
+            self.assertEqual(recovered["status"], "sent")
+
+            exhaust_sleeps: list[float] = []
+
+            class Always503Port:
+                def post_transfer(self, *, idempotency_key: str, amount_cents: int) -> str:
+                    raise HttpFault(503, f"down-{idempotency_key}-{amount_cents}")
+
+            with self.assertRaises(HttpFault):
+                execute_idempotent_transfer(
+                    Always503Port(),
+                    root,
+                    "po-503",
+                    1000,
+                    max_attempts=3,
+                    jitter_ratio=lambda: 1.0,
+                    sleep_fn=exhaust_sleeps.append,
+                )
+            self.assertEqual(exhaust_sleeps, [0.05, 0.10])
+
+    def test_fetch_rates_bounded_deduplicates_and_rejects_non_finite_rates(self) -> None:
+        class GoodClient:
+            async def fetch_rate(self, currency: str) -> float:
+                return {"USD": 1.0, "EUR": 0.92}[currency]
+
+        rates = asyncio.run(fetch_rates_bounded(GoodClient(), [" usd ", "EUR", "USD"]))
+        self.assertEqual(rates, {"USD": 1.0, "EUR": 0.92})
+
+        for bad_rate in (float("nan"), float("inf"), float("-inf"), 0.0, -1.5, True):
+            class BadClient:
+                async def fetch_rate(self, currency: str) -> float:
+                    return bad_rate  # type: ignore[return-value]
+
+            with self.subTest(bad_rate=bad_rate), self.assertRaises(ExceptionGroup):
+                asyncio.run(fetch_rates_bounded(BadClient(), ["USD"]))
 ```

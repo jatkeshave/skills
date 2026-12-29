@@ -168,7 +168,6 @@ ASI_CONTINUATION_PREV: frozenset[str] = frozenset(
         "class",
         "struct",
         "impl",
-        "return",
         "throw",
         "new",
         "typeof",
@@ -210,7 +209,7 @@ BRACE_TOKEN_RE = re.compile(
     \?\?|\?\.|&&|\|\||=>|->|::|==|!=|<=|>=|\.\.\.
     |[A-Za-z_$~][A-Za-z0-9_$]*
     |[0-9][A-Za-z0-9_.]*
-    |[(){}\[\];,?!=:<>.*&|^/+%-]
+    |[(){}\[\];,?!=:<>.*&|^/+%@\#-]
     """,
     re.VERBOSE,
 )
@@ -1157,16 +1156,84 @@ def _rewind_angle_generics(header: list[_BraceToken], end_idx: int) -> int:
     return end_idx
 
 
-def _trim_leading_labels(header: list[_BraceToken]) -> list[_BraceToken]:
-    idx = 0
+def _skip_at_annotation(
+    header: list[_BraceToken], idx: int, local_parens: dict[int, int]
+) -> int | None:
     total = len(header)
+    if idx + 1 >= total or not IDENT_RE.match(header[idx + 1].text):
+        return None
+    scan = idx + 2
     while (
-        idx + 1 < total
-        and header[idx].text in {"public", "private", "protected", "default"}
+        scan + 1 < total
+        and header[scan].text == "."
+        and IDENT_RE.match(header[scan + 1].text)
+    ):
+        scan += 2
+    return local_parens[scan] + 1 if scan in local_parens else scan
+
+
+def _skip_rust_attribute(
+    header: list[_BraceToken], idx: int, local_brackets: dict[int, int]
+) -> int | None:
+    has_bang = idx + 1 < len(header) and header[idx + 1].text == "!"
+    b_idx = idx + 2 if has_bang else idx + 1
+    return local_brackets[b_idx] + 1 if b_idx in local_brackets else None
+
+
+def _skip_leading_decoration(
+    header: list[_BraceToken],
+    idx: int,
+    local_parens: dict[int, int],
+    local_brackets: dict[int, int],
+) -> int | None:
+    txt = header[idx].text
+    if (
+        idx + 1 < len(header)
+        and txt in {"public", "private", "protected", "default"}
         and header[idx + 1].text == ":"
     ):
-        idx += 2
-    return header[idx:]
+        return idx + 2
+    if txt == "@":
+        return _skip_at_annotation(header, idx, local_parens)
+    if txt == "#":
+        return _skip_rust_attribute(header, idx, local_brackets)
+    if txt == "[" and idx in local_brackets:
+        return local_brackets[idx] + 1
+    return None
+
+
+def _strip_alignas_clauses(
+    header: list[_BraceToken], local_parens: dict[int, int]
+) -> list[_BraceToken]:
+    out: list[_BraceToken] = []
+    idx = 0
+    while idx < len(header):
+        if header[idx].text == "alignas" and (idx + 1) in local_parens:
+            idx = local_parens[idx + 1] + 1
+            continue
+        out.append(header[idx])
+        idx += 1
+    return out
+
+
+def _trim_leading_labels(header: list[_BraceToken]) -> list[_BraceToken]:
+    local_parens = _pair_delimiters(header, "(", ")")
+    local_brackets = _pair_delimiters(header, "[", "]")
+    idx = 0
+    total = len(header)
+    while idx < total:
+        next_idx = _skip_leading_decoration(
+            header, idx, local_parens, local_brackets
+        )
+        if next_idx is None:
+            break
+        idx = next_idx
+    trimmed = header[idx:]
+    if any(t.text == "alignas" for t in trimmed):
+        return _strip_alignas_clauses(
+            trimmed, _pair_delimiters(trimmed, "(", ")")
+        )
+    return trimmed
 
 
 def _first_ident_from(tokens: list[_BraceToken], start: int) -> str | None:

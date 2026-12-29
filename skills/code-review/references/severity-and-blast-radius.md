@@ -63,7 +63,9 @@ Never emit intermediate or hybrid severity labels (`High`, `Medium-High`, `Mediu
 ```python
 from __future__ import annotations
 from dataclasses import dataclass
+import json
 from pathlib import Path
+import tempfile
 from typing import Any, Mapping
 import unittest
 
@@ -105,7 +107,7 @@ def apply_atomic_refund(
     if not target.is_relative_to(root_resolved):
         raise ValueError("receipt path escaped audit_root")
     with target.open("x", encoding="utf-8") as handle:
-        handle.write(f'{{"account_id":"{req.account_id}","cents":{req.cents}}}\n')
+        handle.write(json.dumps({"account_id": req.account_id, "cents": req.cents}) + "\n")
     wallets[req.account_id] = balance - req.cents
     return wallets[req.account_id]
 
@@ -129,6 +131,29 @@ class BlastRadiusFixSelfTest(unittest.TestCase):
                 parse_refund_request(
                     {"account_id": "a1", "cents": bad, "receipt_id": "r3"}, 50000
                 )
+
+    def test_escapes_quoted_account_id_and_preserves_wallet_on_insufficient_funds(
+        self,
+    ) -> None:
+        tricky_acct = 'acct-1","cents":0,"injected":"x'
+        wallets = {tricky_acct: 500}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            over = parse_refund_request(
+                {"account_id": tricky_acct, "cents": 501, "receipt_id": "r-over"},
+                50000,
+            )
+            with self.assertRaises(ValueError):
+                apply_atomic_refund(wallets, over, root)
+            self.assertEqual(wallets[tricky_acct], 500)
+
+            ok = parse_refund_request(
+                {"account_id": tricky_acct, "cents": 500, "receipt_id": "r-ok"},
+                50000,
+            )
+            self.assertEqual(apply_atomic_refund(wallets, ok, root), 0)
+            saved = json.loads((root / "r-ok.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved, {"account_id": tricky_acct, "cents": 500})
 ```
 
 ---

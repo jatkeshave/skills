@@ -14,6 +14,7 @@ Never call `.detach()` on a worker thread referencing object members, and never 
 
 ```cpp
 // std: c++20
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -30,7 +31,7 @@ public:
 
     explicit AsyncBatchSink(CancelHook on_stop = nullptr)
         : on_stop_(on_stop),
-          worker_([this](std::stop_token stoken) { run_loop(std::move(stoken)); }) {}
+          worker_([this](const std::stop_token& stoken) { run_loop(stoken); }) {}
 
     void submit(std::unique_ptr<std::string> payload) {
         if (!payload) {
@@ -44,12 +45,11 @@ public:
     }
 
     [[nodiscard]] std::uint64_t drained_count() const noexcept {
-        std::scoped_lock lock{mtx_};
-        return drained_;
+        return drained_.load(std::memory_order_acquire);
     }
 
 private:
-    void run_loop(std::stop_token stoken) {
+    void run_loop(const std::stop_token& stoken) {
         std::stop_callback wake_external{stoken, [hook = on_stop_]() noexcept {
             if (hook != nullptr) {
                 hook();
@@ -67,7 +67,7 @@ private:
                 }
                 batch.swap(inbox_);
             }
-            drained_ += batch.size();
+            drained_.fetch_add(batch.size(), std::memory_order_release);
             batch.clear();
         }
     }
@@ -76,7 +76,7 @@ private:
     mutable std::mutex mtx_;
     std::condition_variable_any cv_;
     std::deque<std::unique_ptr<std::string>> inbox_;
-    std::uint64_t drained_{0};
+    std::atomic<std::uint64_t> drained_{0};
     std::jthread worker_;  // Declared last -> requests stop and joins first!
 };
 ```
