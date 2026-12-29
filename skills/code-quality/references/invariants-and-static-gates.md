@@ -52,11 +52,14 @@ Always probe and execute real ecosystem static checks on touched files before cl
 | **Rust** | `cargo check --all-targets` and `cargo test` | `cargo clippy --all-targets -- -D warnings` | `clippy::cognitive_complexity`, `dead_code` compiler lints |
 | **Java / Kotlin** | `mvn test` / `./gradlew test` | `SpotBugs`, `ErrorProne`, `detekt`, `checkstyle` | `PMD` (`CognitiveComplexity`, `CyclomaticComplexity`, `UnusedPrivateMethod`) |
 
-### Cognitive Complexity Heuristics (When Complexity CLI Is Offline)
+### Deterministic Bundled Complexity and Smell CLI (`code-metrics.py`)
 
-When `radon`, `ruff --select C901`, `gocognit`, or `sonarjs` is unavailable in an offline sandbox:
+Always run the bundled zero-dependency stdlib analyzer [code-metrics.py](../scripts/code-metrics.py) on every touched file — especially in offline sandboxes where `ruff`, `radon`, `eslint`, or `gocognit` are unavailable:
 
-1. Report the exact failed probe command (for example, `which ruff mypy radon`).
-2. Audit cognitive complexity manually on every touched function:
-   - Each `if`, `elif`, `else`, `for`, `while`, `except`, and mixed boolean operator chain (`and` switching to `or`) adds `+1`, **plus `+1` per current nesting level**!
-   - Target cognitive complexity `<= 10` per function (`> 15` requires guard-clause flattening, boundary parsing separation, or lookup-table extraction — **never** blind pass-through forwarding).
+```bash
+python3 <skill-dir>/scripts/code-metrics.py <target-paths> --max-cognitive 10
+```
+
+1. **Exact Python `ast` Diagnostics (`.py`):** Computes Sonar-style cognitive complexity (`+1` per control-flow break or boolean operator switch, plus nesting depth penalty; flat `+1` on `elif`/`else`), max nesting depth, parameter counts, **pass-through wrappers** (`>= 80%` unchanged arguments forwarded to one inner call), **broad catch-and-swallow handlers** (`except:` / `except Exception` / `except BaseException` returning `None`, truthy values, `{"ok": True}`, or `pass`), and **repeated parameter clumps** across `3+` functions.
+2. **Comment-Stripped Brace-Language Heuristics (`.ts`, `.tsx`, `.js`, `.jsx`, `.c`, `.cc`, `.cpp`, `.h`, `.hpp`, `.go`, `.rs`, `.java`):** Computes heuristic cognitive complexity, max nesting depth, and parameter counts tagged `"engine": "brace-heuristic"`.
+3. **Gate Threshold:** Target cognitive complexity `<= 10` per function (`<= 15` hard ceiling; `--max-cognitive <N>` exits `1` on breach) with **zero** unintended pass-through wrappers and **zero** broad catch-and-swallow handlers. Never lower cognitive complexity by splitting one cohesive calculation into shallow pass-through helpers forwarding the same parameter clump!
