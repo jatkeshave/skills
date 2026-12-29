@@ -3,7 +3,7 @@ name: unit-test-design
 description: "Use when writing, expanding, or auditing unit tests, pinning behavior before code changes, or when happy-path tests leave boundaries, branches, or mutants untested."
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   author: "Keshav Jat"
   category: "testing"
   tags: "unit-testing,bva,mcdc,property-based-testing,mutation-testing,fuzzing"
@@ -21,6 +21,7 @@ Design unit tests that make future code changes predictable. Every behavioral ch
 - Use this skill when pinning legacy code behavior before refactoring or changing business rules.
 - Use this skill when tests pass with high line coverage yet bugs or surviving mutants slip through.
 - Do not use this skill for browser end-to-end flows, multi-container deployments, or load benchmarks.
+- Do not use this skill to edit production code (`code-quality`, `modern-cpp-design`), collapse `3+` modules (`codebase-architecture`), or run read-only diff audits (`code-review`).
 
 ## Core Principles
 
@@ -108,6 +109,15 @@ Read [automated-toolchains.md](./references/automated-toolchains.md) and execute
 4. If offline limits block the mutation binary, report the exact failed probe command. Then inspect every relational operator, boolean operand, arithmetic cap, and error-rollback path manually. Never invent mutation scores.
 5. Document any provably equivalent mutant instead of mocking private helpers.
 
+## Cross-Skill Escalation and Handoff
+
+Pin current observable behavior at the public entrypoint first, then route production changes to the owning portable skill:
+
+- **Single-module production bugs, rollback flaws, code smells, or async/I/O hazards:** Route production fixes and refactors to `code-quality`.
+- **`C++17`, `C++20`, or `C++23` undefined behavior (`std::string_view(nullptr)`), ownership, `Rule of Zero`/`Rule of Seven`, or concurrency:** Route fixes to `modern-cpp-design`.
+- **Pass-through wrapper chains, solitary-mock seams, or `Shotgun Surgery` across `3+` modules or directories:** Escalate boundary consolidation to `codebase-architecture`.
+- **Read-only pull request, commit, or patch evaluation after tests or fixes land:** Route non-mutating diff checks to `code-review`.
+
 ## Red Flags — Stop and Fix Your Suite
 
 - Stopping as soon as tests pass with `100% statement coverage`.
@@ -128,10 +138,11 @@ Read [automated-toolchains.md](./references/automated-toolchains.md) and execute
 
 ## Completion Evidence Contract
 
-Include these five items in your final response:
+Include these six items in your final response:
 
 1. **Code Shapes and Techniques:** Matched router rows and exact techniques applied.
 2. **Deterministic Cases:** Summary of partitions, 3-value `BVA` edges, `MC/DC` pairs, state transitions, and rollback checks.
 3. **Generative and Fuzz Verification:** Property-Based, Metamorphic, Contract, and Unit Fuzzing targets executed (with commands and durations).
 4. **Coverage and Mutant Killing:** Scoped branch coverage output and file-scoped mutation results (killed, survived, equivalent).
 5. **Tool Blockers:** Exact probe commands and error messages for any unavailable or offline-blocked external tool (`None` if all ran).
+6. **Cross-Skill Handoffs:** Production fixes or `3+`-module escalations routed to `code-quality`, `modern-cpp-design`, `codebase-architecture`, or `code-review`.
