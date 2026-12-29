@@ -3,10 +3,10 @@ name: codebase-architecture
 description: "Use when auditing module boundaries, designing new subsystems, or when changes hit shallow wrappers, leaky seams, circular dependencies, or repeated cross-module edits."
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   author: "Keshav Jat"
   category: "architecture"
-  tags: "architecture,deep-modules,modularity,coupling,hotspots,domain-boundaries"
+  tags: "architecture,deep-modules,modularity,coupling,hotspots,module-graph,domain-boundaries"
 ---
 
 # Codebase Architecture
@@ -20,7 +20,7 @@ Audit and design software boundaries so modules stay deep, public interfaces sta
 - Use this skill when routine feature changes force edits across many files, layers, or directories (`Shotgun Surgery` across modules).
 - Use this skill when modules suffer from circular imports, pass-through layers, stamp-coupled `Context` bags, or brittle internal mocks.
 - Use this skill when designing module boundaries and public exports for a new subsystem before writing implementation files.
-- Do not use this skill for single-function code smells (`code-quality`) or C++17/20/23 class lifecycle and template idioms (`modern-cpp-design`).
+- Do not use this skill for single-function code smells (`code-quality`), C++17/20/23 class idioms (`modern-cpp-design`), or read-only diff audits (`code-review`).
 
 ## Architectural Vocabulary
 
@@ -51,11 +51,17 @@ Never guess where coupling lives when repository evidence exists:
 1. When auditing a git repository on disk, run the bundled hotspot script [git-hotspots.py](./scripts/git-hotspots.py) through `python3`:
 
    ```bash
-   python3 <skill-dir>/scripts/git-hotspots.py --repo <target-repo> --min-cochanges 2 --top 15
+   python3 <skill-dir>/scripts/git-hotspots.py --repo <target-repo> [--subdir <prefix>] --min-cochanges 3 --top 15
    ```
 
-2. Inspect existing Architecture Decision Records (`docs/adr/`, `ADR-*.md`), `CONTEXT.md`, `GLOSSARY.md`, and package public exports (`__init__.py`, `index.ts`, `mod.rs`). Honor active `ADR` domain boundaries unless proposing an explicit `ADR` supersession.
-3. Map actual import edges across the target modules to locate bidirectional cycles, private `_attribute` access, and 1-to-1 pass-through delegation chains.
+2. Run the bundled static dependency, cycle, instability, and depth analyzer [module-graph.py](./scripts/module-graph.py) through `python3` on every target directory:
+
+   ```bash
+   python3 <skill-dir>/scripts/module-graph.py --root <target-repo> [--subdir <prefix>] --top 25
+   ```
+
+3. Inspect existing Architecture Decision Records (`docs/adr/`, `ADR-*.md`), `CONTEXT.md`, `GLOSSARY.md`, and package public exports (`__init__.py`, `index.ts`, `mod.rs`). Honor active `ADR` domain boundaries unless proposing an explicit `ADR` supersession.
+4. Check actual import edges across target modules for bidirectional cycles, private `_attribute` access, and pass-through delegation chains.
 
 ## Stage 2: Diagnose Shallow Modules and Leaky Seams
 
@@ -70,7 +76,7 @@ Read [deep-modules-and-seams.md](./references/deep-modules-and-seams.md) and [de
 
 Before editing, deleting, or scaffolding multi-file module structures, output a concise **Architecture Report** in Markdown + Mermaid and **PAUSE for human approval**:
 
-1. **Evidence Summary:** Cite `git-hotspots.py` churn/co-change pairs (or note in-prompt snippets), import cycles, `ADR` rules, and leaked internals.
+1. **Evidence Summary:** Cite `git-hotspots.py` split co-change tables, `module-graph.py` cycles and depth scores, `ADR` rules, and leaked internals.
 2. **Current vs Target Mermaid Diagram:** Show at least one `flowchart LR` or `flowchart TD` contrasting current coupling/layers against the deepened target boundary. Quote every Mermaid node label containing parentheses or slashes.
 3. **2 to 3 Boundary Options:** Compare ranked trade-offs, caller blast radius, and shims in a Markdown table.
 4. **Narrow Interface Sketch Only:** Show only public signatures, value types, and I/O port protocols (`<= 45` lines). Never dump full multi-file bodies before human approval, even under rush prompts.
@@ -80,10 +86,19 @@ Before editing, deleting, or scaffolding multi-file module structures, output a 
 
 Once the human partner approves an option:
 
-1. **Pin behavior at the surviving public seam first.** Before deleting or merging internal files, lock observable inputs, outputs, and error contracts at the outer boundary (`REQUIRED SUB-SKILL: Use unit-test-design`).
-2. **Migrate callers safely.** Check all external importers (`grep` / AST references). Use temporary re-export shims only when they do **not** re-introduce a package import cycle.
-3. **Collapse internal solitary mocks into sociable boundary tests.** Exercise real internal parsing, math, rendering, and signing together against fake external I/O ports.
-4. **Check acyclic imports and test health.** Run the project test suite, typechecker, and import check to prove zero cycles and zero regressions.
+1. **Pin behavior at the surviving public seam first.** Before deleting or merging internal files, lock observable inputs, outputs, and error contracts (`REQUIRED SUB-SKILL: Use unit-test-design`).
+2. **Delegate module implementation cleanup by language.** For `C++17`, `C++20`, or `C++23` modules, enforce `RAII`, `PIMPL`, null-safe C bridges, sanitizers, and `clang-tidy` (`REQUIRED SUB-SKILL: Use modern-cpp-design`).
+3. **Enforce cohesive contracts in non-C++ modules.** Apply boundary parsing, atomic state transitions, and deterministic complexity checks during non-C++ consolidation (`REQUIRED SUB-SKILL: Use code-quality`).
+4. **Migrate callers safely.** Check all external importers (`grep` / AST references). Use temporary re-export shims only when they do **not** re-introduce a package import cycle.
+5. **Collapse internal solitary mocks into sociable boundary tests.** Exercise real internal parsing, math, rendering, and signing together against fake external I/O ports.
+6. **Check acyclic imports and test health.** Run `module-graph.py --fail-on-cycles`, the project test suite, and the typechecker or compiler to prove zero cycles and zero regressions.
+
+## Cross-Skill Escalation and Handoff
+
+- **Before deleting or merging files in Stage 4:** Lock outer public behavior first (`REQUIRED SUB-SKILL: Use unit-test-design`).
+- **During Stage 4 on `C++17`, `C++20`, or `C++23` modules:** Delegate header firewalls, null-safe C bridges, sanitizers, and `clang-tidy` gates (`REQUIRED SUB-SKILL: Use modern-cpp-design`).
+- **During Stage 4 on non-C++ modules:** Delegate boundary parsing, domain invariants, and `code-metrics.py` complexity checks (`REQUIRED SUB-SKILL: Use code-quality`).
+- **Read-only pull request or patch audit:** Route diff review without multi-file redesign to `code-review`.
 
 ## Red Flags — Stop and Fix Your Approach
 
@@ -93,6 +108,8 @@ Once the human partner approves an option:
 - Wrapping 7 forwarded arguments into a stamp-coupled `NotificationContext` bag across 6 pass-through files instead of collapsing shallow layers.
 - Patching circular imports with `TYPE_CHECKING` or lazy imports when a file sits in the wrong `ADR` domain package.
 - Deleting existing module tests before pinning full boundary behavior at the surviving seam.
+- Skipping `module-graph.py` because git history is shallow or squashed, or running repo-wide hotspots without `--subdir` on a monorepo subtree.
+- Editing `C++17`/`20`/`23` or non-C++ modules in Stage 4 without following `modern-cpp-design` or `code-quality` contract and verification gates.
 
 ## Common Rationalizations
 
@@ -103,13 +120,15 @@ Once the human partner approves an option:
 | "Exporting `renderTemplate` or `HmacSigner` makes unit testing easier." | Exporting internal mechanics leaks implementation details and breeds brittle mocks. Keep pure helpers private and test through the deep module interface. |
 | "A shared `Context` struct cleans up the 6-layer parameter list." | A `Context` bag turns explicit pass-through sprawl into hidden stamp coupling while keeping every shallow layer and mock seam alive. |
 | "A `TYPE_CHECKING` guard fixes the circular import in two lines." | Syntax workarounds leave cross-package co-change and `ADR` violations intact. Move the misplaced responsibility to its rightful owner. |
+| "Shallow git history has one commit, so skip scripts and eyeball imports." | Squashed history hides co-change, not static coupling. Run `module-graph.py` to expose Tarjan `SCC` cycles, instability, and shallow barrels. |
+| "The lead approved Option A, so I can rewrite the C++ files without extra skills." | Skipping `modern-cpp-design` introduces `std::string_view(nullptr)` UB and skips sanitizers and `clang-tidy`. Load `unit-test-design` and `modern-cpp-design` or `code-quality` in Stage 4. |
 
 ## Architecture Report Contract
 
 Include these five sections in every Stage 3 Architecture Report:
 
-1. **Hotspot, Cycle, and ADR Evidence:** Output from `git-hotspots.py` (or explicit no-git-repo note), dependency edges, and active `ADR`/glossary constraints.
+1. **Hotspot, Cycle, and ADR Evidence:** Outputs from `git-hotspots.py` and `module-graph.py` (`Ca`, `Ce`, `Instability`, depth), plus active `ADR` constraints.
 2. **Shallow Module and Leakage Diagnosis:** Exact pass-through layers, stamp-coupled parameters, private-field leaks, and internal mock seams identified.
 3. **Current vs Target Mermaid Diagram:** Quoted-label `flowchart` contrasting current coupling against the recommended deep-module boundary.
 4. **Ranked Boundary Options (2–3 Choices):** Markdown table comparing `(Recommended)` Option A and alternative Option B. Cover blast radius, migration shims, and any rejected status-quo Option C.
-5. **Narrow Public Interface Sketch and Approval Prompt:** Public types, external I/O port protocols, and entry signatures only. Export zero private helpers and omit full implementation bodies. End with a clear decision prompt and a post-approval `unit-test-design` seam-pinning plan.
+5. **Narrow Public Interface Sketch and Approval Prompt:** Public types, external I/O port protocols, and entry signatures only. Export zero private helpers and omit full implementation bodies. End with a clear decision prompt and a Stage 4 handoff plan naming `unit-test-design` plus `modern-cpp-design` or `code-quality`.
