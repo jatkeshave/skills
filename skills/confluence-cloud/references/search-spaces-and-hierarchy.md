@@ -135,15 +135,22 @@ async () => {
 
   while (queue.length > 0 && requests < maxRequests && !truncated) {
     const current = queue.shift();
-    const resource = current.type === "folder" ? "folders" : "pages";
     let cursor = null;
 
     while (requests < maxRequests) {
-      const res = await codemode.request({
-        method: "GET",
-        path: `/wiki/api/v2/${resource}/${encodeURIComponent(current.id)}/descendants`,
-        query: { depth: 5, limit: 50, ...(cursor ? { cursor } : {}) },
-      });
+      const query = { depth: 5, limit: 50, ...(cursor ? { cursor } : {}) };
+      const res =
+        current.type === "folder"
+          ? await codemode.request({
+              method: "GET",
+              path: `/wiki/api/v2/folders/${encodeURIComponent(current.id)}/descendants`,
+              query,
+            })
+          : await codemode.request({
+              method: "GET",
+              path: `/wiki/api/v2/pages/${encodeURIComponent(current.id)}/descendants`,
+              query,
+            });
       requests += 1;
 
       for (const item of res?.results ?? []) {
