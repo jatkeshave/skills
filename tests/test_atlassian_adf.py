@@ -250,7 +250,7 @@ class TestAtlassianAdfPackaging(unittest.TestCase):
         meta = data.get("metadata")
         self.assertIsInstance(meta, dict)
         assert isinstance(meta, dict)
-        self.assertEqual(meta.get("version"), "0.2.0")
+        self.assertEqual(meta.get("version"), "0.3.0")
         self.assertEqual(meta.get("category"), "atlassian")
         self.assertEqual(meta.get("adf_format_version"), "1")
         tags = {t.strip() for t in str(meta.get("tags") or "").split(",") if t.strip()}
@@ -1446,6 +1446,22 @@ class TestAtlassianAdfCli(unittest.TestCase):
                     self.assertEqual(report["errors"], [])
                     validated += 1
         self.assertGreaterEqual(validated, 7)
+
+    def test_draft_version_rule_and_cross_skill_escalations(self) -> None:
+        skill_text = SKILL_MD.read_text(encoding="utf-8")
+        conf_text = (SKILL_DIR / "references" / "confluence-and-macros.md").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertNotIn("increment `version.number` by `1` on every `PUT`", conf_text)
+        self.assertIn('"draft"', skill_text)
+        self.assertIn("version.number", skill_text)
+        self.assertIn('"draft"', conf_text)
+        self.assertIn("version.number", conf_text)
+        self.assertIn("1", conf_text)
+        self.assertIn("REQUIRED SUB-SKILL: Use confluence-cloud", skill_text)
+        self.assertIn("REQUIRED SUB-SKILL: Use jira-cloud", skill_text)
+        self.assertIn("confluence-cloud", conf_text)
 
 
 if __name__ == "__main__":
