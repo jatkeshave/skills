@@ -4,7 +4,7 @@ description: "Use when writing, editing, validating, or exporting Atlassian Docu
 license: MIT
 compatibility: "Requires Node.js >=22.0.0"
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   author: "Keshav Jat"
   category: "atlassian"
   tags: "atlassian,adf,jira,confluence,macros,json-schema"
@@ -62,7 +62,8 @@ node ./scripts/adf-cli.mjs export fetched-page.json --format markdown --unwrap
 - Set `date.attrs.timestamp` to a UTC epoch millisecond string (`"1797724800000"`).
 - Set `status.attrs.color` to `neutral`, `purple`, `blue`, `red`, `yellow`, or `green`.
 - Fetch `accountId` via `/rest/api/3/user/search` before you emit `mention` nodes.
-- Read existing Jira fields or Confluence pages with `GET` before sending `PUT` (increment Confluence `version.number`).
+- Read existing Jira fields or Confluence pages with `GET` before sending `PUT`.
+- Increment Confluence `version.number` by `1` for `"current"` updates, or keep `version.number` at `1` while `status` is `"draft"`.
 - Stringify Confluence `atlas_doc_format` `value` with `wrap` (raw objects trigger `adf:confluence-value-not-string` and `400`).
 - Pass `attrs.parameters` on Confluence extensions as a plain JSON object, and wrap `multiBodiedExtension` tabs in `extensionFrame`.
 - Never send Confluence stage-0 or macro nodes (`multiBodiedExtension`, `layoutSection`, `syncBlock`) to Jira issue fields.
@@ -79,6 +80,12 @@ node ./scripts/adf-cli.mjs export fetched-page.json --format markdown --unwrap
 | "Paste `<ac:structured-macro>` into ADF text." | ADF escapes XML tags into literal text and destroys the macro. |
 
 Red flags: skipping `node ./scripts/adf-cli.mjs`, writing ad-hoc validators or exporters, sending `PUT` without `GET`, or passing unstringified Confluence `value` objects.
+
+## Cross-Skill Escalation and Handoff
+
+- Do not use this skill alone for endpoint routing, draft lifecycles, CQL or JQL queries, or workflow transitions.
+- **Confluence spaces, draft lifecycles, CQL, moves, comments, attachments, or v2-vs-v1 routing:** Route API orchestration to `confluence-cloud` (`REQUIRED SUB-SKILL: Use confluence-cloud`).
+- **Jira JQL, `createmeta` custom fields, workflow transitions, Agile sprints, or JSM queues:** Route API orchestration to `jira-cloud` (`REQUIRED SUB-SKILL: Use jira-cloud`).
 
 ## References
 

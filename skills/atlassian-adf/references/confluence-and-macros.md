@@ -22,7 +22,7 @@ Unlike Jira Cloud REST v3 (which takes a nested ADF JSON object), Confluence Clo
 | Inline comments (v2) | `POST /wiki/api/v2/inline-comments`, `PUT /wiki/api/v2/inline-comments/{id}` | `body: { "representation": "atlas_doc_format", "value": "<minified-json-string>" }` |
 | Legacy content create/update (v1) | `POST /wiki/rest/api/content`, `PUT /wiki/rest/api/content/{id}` | `body.atlas_doc_format: { "representation": "atlas_doc_format", "value": "<minified-json-string>" }` |
 
-Note the Confluence v2 read/write asymmetry: `GET ?body-format=atlas_doc_format` nests the envelope under `body.atlas_doc_format`, while `POST` and `PUT` take `{ "representation": "atlas_doc_format", "value": "..." }` directly under `body`. Also increment `version.number` by `1` on every `PUT`.
+Note the Confluence v2 read/write asymmetry: `GET ?body-format=atlas_doc_format` nests the envelope under `body.atlas_doc_format`, while `POST` and `PUT` take `{ "representation": "atlas_doc_format", "value": "..." }` directly under `body`. On `PUT /wiki/api/v2/pages/{id}`, increment `version.number` by `1` when updating an existing `"current"` page, keep `version.number` at `1` whenever `status` is `"draft"` (or when publishing a never-published draft for the first time), and load `confluence-cloud` for full draft, space-ID, and v2-vs-v1 lifecycle orchestration.
 
 ## Stringified atlas_doc_format Envelopes and CLI Helpers
 
@@ -77,9 +77,9 @@ Passing an unstringified object in `value` triggers `adf:confluence-value-not-st
 
 ## Read-Modify-Write on Confluence REST v2
 
-1. Fetch the current page in ADF via `GET /wiki/api/v2/pages/{id}?body-format=atlas_doc_format`.
+1. Fetch the current page in ADF via `GET /wiki/api/v2/pages/{id}?body-format=atlas_doc_format` (append `&get-draft=true` when reading an unpublished `"draft"`).
 2. Unwrap `page.body.atlas_doc_format.value` with `node ./scripts/adf-cli.mjs unwrap` (or `JSON.parse`), append new ADF blocks to `content`, and run `node ./scripts/adf-cli.mjs wrap --api v2`.
-3. Send `PUT /wiki/api/v2/pages/{id}` with `id`, `status`, `title`, the wrapped `body`, and `version.number` set to `page.version.number + 1`.
+3. Send `PUT /wiki/api/v2/pages/{id}` with `id`, `status`, `title`, the wrapped `body`, and `version.number` set to `page.version.number + 1` for `"current"` updates (or `1` when saving `status: "draft"` or publishing a never-published draft).
 
 ```javascript
 import { execFileSync } from "node:child_process";
