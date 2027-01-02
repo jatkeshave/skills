@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.10.0](https://github.com/jatkeshave/skills/compare/v0.9.0...v0.10.0) (2027-01-02)
+
+
+### Features
+
+* **confluence-cloud:** add problem-driven Confluence Cloud workflow skill ([b8265cb](https://github.com/jatkeshave/skills/commit/b8265cb92251948b9dade85b819274809a827f18))
+* **jira-cloud:** add problem-driven Jira Cloud workflow skill and OpenAPI parity tests ([7306a7f](https://github.com/jatkeshave/skills/commit/7306a7f3a21091bb4c5662e65bfbd4cadf4255a7))
+
+
+### Bug Fixes
+
+* **atlassian-adf:** clarify draft version.number rule and add cross-skill handoffs ([8043c16](https://github.com/jatkeshave/skills/commit/8043c164957a5bfd1ecc9a27c5fac63098c8175c))
+* **jira-cloud:** use JSM start pagination parameter and enforce OpenAPI query parity ([ac844cd](https://github.com/jatkeshave/skills/commit/ac844cd710ff336318f0cb6cd65372f8ccb003a1))
+
 ## [0.9.0](https://github.com/jatkeshave/skills/compare/v0.8.0...v0.9.0) (2026-12-29)
 
 
