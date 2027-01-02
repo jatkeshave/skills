@@ -10,7 +10,7 @@
       "license": "MIT",
       "compatibility": "Requires Node.js >=22.0.0",
       "metadata": {
-        "version": "0.2.0",
+        "version": "0.3.0",
         "author": "Keshav Jat",
         "category": "atlassian",
         "tags": "atlassian,adf,jira,confluence,macros,json-schema",
@@ -60,6 +60,32 @@
         "tags": "architecture,deep-modules,modularity,coupling,hotspots,module-graph,domain-boundaries"
       },
       "path": "skills/codebase-architecture"
+    },
+    {
+      "name": "confluence-cloud",
+      "description": "Use when creating, reading, drafting, updating, moving, or searching Confluence Cloud pages, drafts, spaces, comments, labels, attachments, or restrictions. Also use for CQL queries, spaceId or parentId resolution, draft version rules, async body conversion, and REST v2 or REST v1 Code Mode workflows.",
+      "license": "MIT",
+      "compatibility": "",
+      "metadata": {
+        "version": "0.1.0",
+        "author": "Keshav Jat",
+        "category": "atlassian",
+        "tags": "atlassian,confluence,confluence-cloud,cql,rest-v2,rest-v1,codemode,mcp"
+      },
+      "path": "skills/confluence-cloud"
+    },
+    {
+      "name": "jira-cloud",
+      "description": "Use when searching, creating, editing, linking, or transitioning Jira Cloud issues, sprints, releases, or customer requests across Platform v3, Agile, and JSM. Also use for JQL queries, split createmeta custom-field discovery, transition screen checks, sprint or backlog triage, and JSM SLAs, approvals, or internal comments.",
+      "license": "MIT",
+      "compatibility": "",
+      "metadata": {
+        "version": "0.1.0",
+        "author": "Keshav Jat",
+        "category": "atlassian",
+        "tags": "atlassian,jira,jira-cloud,jql,agile,jsm,codemode,mcp"
+      },
+      "path": "skills/jira-cloud"
     },
     {
       "name": "modern-cpp-design",

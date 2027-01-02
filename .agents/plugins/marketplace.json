@@ -21,6 +21,8 @@
         "./skills/code-quality",
         "./skills/code-review",
         "./skills/codebase-architecture",
+        "./skills/confluence-cloud",
+        "./skills/jira-cloud",
         "./skills/modern-cpp-design",
         "./skills/skill-authoring-checklist",
         "./skills/unit-test-design"
