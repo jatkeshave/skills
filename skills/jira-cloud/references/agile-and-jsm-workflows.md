@@ -101,7 +101,7 @@ async () => {
 
 ## JSM Service Desks, Queues, SLAs, and Approvals
 
-Jira Service Management endpoints live under `/rest/servicedeskapi/...` (`X-ExperimentalApi: opt-in` is added automatically by `jira-codemode-mcp`, and direct HTTP callers must include that header). JSM list endpoints paginate with `startAt`, `limit`, and `isLastPage`:
+Jira Service Management endpoints live under `/rest/servicedeskapi/...` (`X-ExperimentalApi: opt-in` is added automatically by `jira-codemode-mcp`, and direct HTTP callers must include that header). JSM list endpoints paginate with `start`, `limit`, and `isLastPage`:
 
 1. **Discover service desks and queues:** `GET /rest/servicedeskapi/servicedesk` -> `GET /rest/servicedeskapi/servicedesk/{serviceDeskId}/queue?includeCount=true` -> `GET /rest/servicedeskapi/servicedesk/{serviceDeskId}/queue/{queueId}/issue`.
 2. **Check SLA breach & remaining time:** `GET /rest/servicedeskapi/request/{issueIdOrKey}/sla` — check both `ongoingCycle.breached` and `completedCycles[].breached`.
@@ -116,17 +116,17 @@ async () => {
     codemode.request({
       method: "GET",
       path: `/rest/servicedeskapi/servicedesk/${encodeURIComponent(deskId)}/queue`,
-      query: { includeCount: true, startAt: 0, limit: 25 },
+      query: { includeCount: true, start: 0, limit: 25 },
     }),
     codemode.request({
       method: "GET",
       path: `/rest/servicedeskapi/request/${encodeURIComponent(requestKey)}/sla`,
-      query: { startAt: 0, limit: 25 },
+      query: { start: 0, limit: 25 },
     }),
     codemode.request({
       method: "GET",
       path: `/rest/servicedeskapi/request/${encodeURIComponent(requestKey)}/approval`,
-      query: { startAt: 0, limit: 25 },
+      query: { start: 0, limit: 25 },
     }),
   ]);
 
@@ -135,7 +135,7 @@ async () => {
     ? await codemode.request({
         method: "GET",
         path: `/rest/servicedeskapi/servicedesk/${encodeURIComponent(deskId)}/queue/${encodeURIComponent(firstQueueId)}/issue`,
-        query: { startAt: 0, limit: 10 },
+        query: { start: 0, limit: 10 },
       })
     : { values: [] };
 

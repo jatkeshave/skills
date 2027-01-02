@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -25,8 +26,31 @@ JIRA_DIR = SKILLS_DIR / "jira-cloud"
 ADF_DIR = SKILLS_DIR / "atlassian-adf"
 NODE_BIN = shutil.which("node")
 
-CONFLUENCE_SPECS_DIR = Path("/home/keshavjat/Projects/confluence-mcp/specs")
-JIRA_SPECS_DIR = Path("/home/keshavjat/Projects/jira-mcp/specs")
+
+def _resolve_sibling_specs_dir(
+    env_var: str,
+    repo_dir_name: str,
+    sentinel_filename: str,
+    start_root: Path = REPO_ROOT,
+) -> Path | None:
+    env_val = os.environ.get(env_var, "").strip()
+    if env_val:
+        candidate = Path(env_val)
+        if (candidate / sentinel_filename).is_file():
+            return candidate
+    for ancestor in start_root.resolve().parents:
+        candidate = ancestor / repo_dir_name / "specs"
+        if (candidate / sentinel_filename).is_file():
+            return candidate
+    return None
+
+
+CONFLUENCE_SPECS_DIR = _resolve_sibling_specs_dir(
+    "CONFLUENCE_SPECS_DIR", "confluence-mcp", "confluence-v2.min.json"
+)
+JIRA_SPECS_DIR = _resolve_sibling_specs_dir(
+    "JIRA_SPECS_DIR", "jira-mcp", "jira-platform-v3.min.json"
+)
 
 FENCE_OPEN_RE = re.compile(r"^([ \t]*)(`{3,}|~{3,})([A-Za-z0-9_+-]*)[ \t]*$")
 REL_LINK_RE = re.compile(r"\]\((\.[^)#\s]+)(?:#[^)]*)?\)")
@@ -44,11 +68,127 @@ FORBIDDEN_SANDBOX_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
 )
 
-REQUEST_CALL_RE = re.compile(
-    r'codemode\.request\s*\(\s*\{[^}]*?\bmethod\s*:\s*"([A-Z]+)"[^}]*?\bpath\s*:\s*(?:"([^"]+)"|`([^`]+)`)',
-    re.DOTALL,
+CODEMODE_CALL_START_RE = re.compile(r"\bcodemode\.request\s*\(\s*\{")
+METHOD_PROP_RE = re.compile(r'\bmethod\s*:\s*"([A-Z]+)"')
+PATH_PROP_RE = re.compile(r'\bpath\s*:\s*(?:"([^"]+)"|`([^`]+)`)')
+QUERY_OBJECT_START_RE = re.compile(r"\bquery\s*:\s*\{")
+QUERY_IDENT_RE = re.compile(r"\bquery\s*(?:,|\}|\n)")
+OBJ_KEY_RE = re.compile(
+    r'(?:^|[,{])\s*(?:"([^"]+)"|\'([^\']+)\'|([A-Za-z_$][A-Za-z0-9_$]*))\s*:(?!\s*:)',
+    re.MULTILINE,
 )
 TEMPLATE_EXPR_RE = re.compile(r"\$\{[^}]+\}")
+
+
+def _extract_balanced_braces(source: str, open_brace_idx: int) -> str:
+    depth = 0
+    i = open_brace_idx
+    n = len(source)
+    while i < n:
+        ch = source[i]
+        if ch in ('"', "'", "`"):
+            quote = ch
+            i += 1
+            while i < n:
+                if source[i] == "\\":
+                    i += 2
+                    continue
+                if source[i] == quote:
+                    break
+                i += 1
+        elif ch == "/" and i + 1 < n and source[i + 1] == "/":
+            nl = source.find("\n", i + 2)
+            i = n - 1 if nl == -1 else nl
+        elif ch == "/" and i + 1 < n and source[i + 1] == "*":
+            end = source.find("*/", i + 2)
+            i = n - 1 if end == -1 else end + 1
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return source[open_brace_idx : i + 1]
+        i += 1
+    raise ValueError(f"Unbalanced braces starting at offset {open_brace_idx}")
+
+
+def _extract_top_level_object_keys(obj_literal: str) -> list[str]:
+    """Extract top-level property keys from a JS `{ ... }` object literal."""
+    inner = obj_literal[1:-1]
+    masked: list[str] = []
+    depth = 0
+    i = 0
+    n = len(inner)
+    while i < n:
+        ch = inner[i]
+        if ch in ('"', "'", "`"):
+            quote = ch
+            start = i
+            i += 1
+            while i < n:
+                if inner[i] == "\\":
+                    i += 2
+                    continue
+                if inner[i] == quote:
+                    i += 1
+                    break
+                i += 1
+            if depth == 0:
+                masked.append(inner[start:i])
+            else:
+                masked.append(" ")
+            continue
+        if ch in ("{", "[", "("):
+            depth += 1
+            masked.append(" ")
+        elif ch in ("}", "]", ")"):
+            depth = max(0, depth - 1)
+            masked.append(" ")
+        else:
+            masked.append(ch if depth == 0 else " ")
+        i += 1
+
+    top_text = "{" + "".join(masked) + "}"
+    keys: list[str] = []
+    for match in OBJ_KEY_RE.finditer(top_text):
+        key = match.group(1) or match.group(2) or match.group(3)
+        if key:
+            keys.append(key)
+    return keys
+
+
+def _extract_codemode_requests(code: str) -> list[tuple[str, str, list[str]]]:
+    calls: list[tuple[str, str, list[str]]] = []
+    for match in CODEMODE_CALL_START_RE.finditer(code):
+        open_brace = code.find("{", match.start())
+        call_obj = _extract_balanced_braces(code, open_brace)
+        m_match = METHOD_PROP_RE.search(call_obj)
+        p_match = PATH_PROP_RE.search(call_obj)
+        if m_match is None or p_match is None:
+            raise AssertionError(f"Could not extract method/path from {call_obj!r}")
+        method = m_match.group(1)
+        raw_path = p_match.group(1) or p_match.group(2) or ""
+
+        query_keys: list[str] = []
+        if "?" in raw_path:
+            inline_q = raw_path.split("?", 1)[1]
+            for pair in inline_q.split("&"):
+                if "=" in pair:
+                    query_keys.append(pair.split("=", 1)[0])
+
+        q_match = QUERY_OBJECT_START_RE.search(call_obj)
+        if q_match is not None:
+            q_brace = call_obj.find("{", q_match.start())
+            q_obj = _extract_balanced_braces(call_obj, q_brace)
+            query_keys.extend(_extract_top_level_object_keys(q_obj))
+        elif QUERY_IDENT_RE.search(call_obj):
+            const_q = re.search(r"\bconst\s+query\s*=\s*\{", code)
+            if const_q is not None:
+                c_brace = code.find("{", const_q.start())
+                query_keys.extend(_extract_top_level_object_keys(_extract_balanced_braces(code, c_brace)))
+
+        calls.append((method, raw_path, query_keys))
+    return calls
 
 
 def _extract_fenced_blocks(md_path: Path, langs: set[str]) -> list[tuple[int, str, str]]:
@@ -101,33 +241,93 @@ def _spec_path_to_regex(spec_path: str) -> re.Pattern[str]:
     return re.compile(f"^{pattern}$")
 
 
+def _resolve_param_ref(doc: dict[str, Any], param: dict[str, Any]) -> dict[str, Any]:
+    ref = param.get("$ref")
+    if not isinstance(ref, str) or not ref.startswith("#/"):
+        return param
+    node: Any = doc
+    for part in ref[2:].split("/"):
+        if not isinstance(node, dict):
+            return param
+        node = node.get(part)
+    return node if isinstance(node, dict) else param
+
+
 def _load_merged_spec_operations(
     spec_files: list[Path],
-) -> list[tuple[str, re.Pattern[str], str, bool]]:
-    ops: list[tuple[str, re.Pattern[str], str, bool]] = []
+) -> list[tuple[str, re.Pattern[str], str, bool, set[str]]]:
+    ops: list[tuple[str, re.Pattern[str], str, bool, set[str]]] = []
     for path in spec_files:
         doc: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
         for raw_path, path_item in doc.get("paths", {}).items():
             if not isinstance(path_item, dict):
                 continue
             compiled = _spec_path_to_regex(raw_path)
+            path_params = path_item.get("parameters")
+            base_params = path_params if isinstance(path_params, list) else []
             for method, op in path_item.items():
                 if method.lower() not in {"get", "post", "put", "patch", "delete"}:
                     continue
                 if not isinstance(op, dict):
                     continue
+                op_params = op.get("parameters")
+                all_params = [*base_params, *(op_params if isinstance(op_params, list) else [])]
+                query_names: set[str] = set()
+                for raw_p in all_params:
+                    if not isinstance(raw_p, dict):
+                        continue
+                    resolved = _resolve_param_ref(doc, raw_p)
+                    if resolved.get("in") == "query" and isinstance(resolved.get("name"), str):
+                        query_names.add(resolved["name"])
                 ops.append(
                     (
                         method.upper(),
                         compiled,
                         raw_path,
                         bool(op.get("deprecated", False)),
+                        query_names,
                     )
                 )
     return ops
 
 
 class TestAtlassianCloudSkills(unittest.TestCase):
+    def test_resolves_sibling_specs_dir_via_env_override_and_ancestor_walk(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            fake_repo = base / "Skills" / ".worktrees" / "branch"
+            fake_repo.mkdir(parents=True)
+            sibling_specs = base / "confluence-mcp" / "specs"
+            sibling_specs.mkdir(parents=True)
+            (sibling_specs / "confluence-v2.min.json").write_text("{}", encoding="utf-8")
+
+            found = _resolve_sibling_specs_dir(
+                "TEST_NONEXISTENT_SPECS_ENV",
+                "confluence-mcp",
+                "confluence-v2.min.json",
+                start_root=fake_repo,
+            )
+            self.assertEqual(found, sibling_specs.resolve())
+
+            override_specs = base / "custom-specs"
+            override_specs.mkdir()
+            (override_specs / "confluence-v2.min.json").write_text("{}", encoding="utf-8")
+            old_val = os.environ.get("TEST_CUSTOM_SPECS_ENV")
+            os.environ["TEST_CUSTOM_SPECS_ENV"] = str(override_specs)
+            try:
+                overridden = _resolve_sibling_specs_dir(
+                    "TEST_CUSTOM_SPECS_ENV",
+                    "confluence-mcp",
+                    "confluence-v2.min.json",
+                    start_root=fake_repo,
+                )
+                self.assertEqual(overridden, override_specs)
+            finally:
+                if old_val is None:
+                    os.environ.pop("TEST_CUSTOM_SPECS_ENV", None)
+                else:
+                    os.environ["TEST_CUSTOM_SPECS_ENV"] = old_val
+
     def test_confluence_cloud_frontmatter_references_and_triggers(self) -> None:
         skill_md = CONFLUENCE_DIR / "SKILL.md"
         self.assertTrue(skill_md.is_file(), f"Missing {skill_md}")
@@ -312,10 +512,12 @@ class TestAtlassianCloudSkills(unittest.TestCase):
         self.assertGreaterEqual(json_count, 2)
 
     @unittest.skipUnless(
-        CONFLUENCE_SPECS_DIR.is_dir() and JIRA_SPECS_DIR.is_dir(),
+        CONFLUENCE_SPECS_DIR is not None and JIRA_SPECS_DIR is not None,
         "Sibling MCP OpenAPI specs not present on this machine",
     )
-    def test_every_recipe_endpoint_exists_and_is_not_deprecated_in_openapi_specs(self) -> None:
+    def test_every_recipe_endpoint_and_query_param_matches_active_openapi_specs(self) -> None:
+        assert CONFLUENCE_SPECS_DIR is not None
+        assert JIRA_SPECS_DIR is not None
         conf_ops = _load_merged_spec_operations(
             [
                 CONFLUENCE_SPECS_DIR / "confluence-v2.min.json",
@@ -330,6 +532,7 @@ class TestAtlassianCloudSkills(unittest.TestCase):
             ]
         )
 
+        raw_call_total = 0
         checked = 0
         for skill_dir, ops in ((CONFLUENCE_DIR, conf_ops), (JIRA_DIR, jira_ops)):
             for md_path in sorted(skill_dir.rglob("*.md")):
@@ -337,28 +540,50 @@ class TestAtlassianCloudSkills(unittest.TestCase):
                 for start_line, _lang, code in _extract_fenced_blocks(
                     md_path, {"javascript", "js"}
                 ):
-                    for match in REQUEST_CALL_RE.finditer(code):
-                        method = match.group(1)
-                        raw_path = match.group(2) or match.group(3) or ""
+                    raw_in_block = len(re.findall(r"\bcodemode\.request\s*\(", code))
+                    extracted = _extract_codemode_requests(code)
+                    self.assertEqual(
+                        len(extracted),
+                        raw_in_block,
+                        f"{rel_md}:{start_line} extracted {len(extracted)} calls vs {raw_in_block} raw codemode.request occurrences",
+                    )
+                    raw_call_total += raw_in_block
+
+                    for method, raw_path, query_keys in extracted:
                         clean_path = TEMPLATE_EXPR_RE.sub("placeholder_id", raw_path).split(
                             "?", 1
                         )[0]
                         hits = [
-                            (spec_path, deprecated)
-                            for op_method, regex, spec_path, deprecated in ops
+                            (spec_path, deprecated, allowed_query)
+                            for op_method, regex, spec_path, deprecated, allowed_query in ops
                             if op_method == method and regex.match(clean_path)
                         ]
                         self.assertTrue(
                             len(hits) >= 1,
                             f"{rel_md}:{start_line} references unknown endpoint {method} {raw_path}",
                         )
+                        active_hits = [
+                            (spec_path, allowed_query)
+                            for spec_path, dep, allowed_query in hits
+                            if not dep
+                        ]
                         self.assertTrue(
-                            any(not dep for _sp, dep in hits),
+                            len(active_hits) >= 1,
                             f"{rel_md}:{start_line} references deprecated endpoint {method} {raw_path}: {hits}",
+                        )
+                        allowed_union: set[str] = set()
+                        for _sp, aq in active_hits:
+                            allowed_union.update(aq)
+                        unknown_q = sorted(set(query_keys) - allowed_union)
+                        self.assertEqual(
+                            unknown_q,
+                            [],
+                            f"{rel_md}:{start_line} {method} {raw_path} passes unsupported query parameter(s) {unknown_q}; allowed={sorted(allowed_union)}",
                         )
                         checked += 1
 
-        self.assertGreaterEqual(checked, 25)
+        self.assertEqual(checked, raw_call_total)
+        self.assertGreaterEqual(checked, 60)
 
 
 if __name__ == "__main__":
